@@ -4,8 +4,10 @@ from __future__ import annotations
 import json
 import os
 import html
+import hmac
 import re
 import tempfile
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -17,6 +19,10 @@ from src.ocr_pipeline import process_scan
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 APP_DIR = STATIC_DIR.parent
+MAX_REQUEST_BYTES = 12 * 1024 * 1024
+RATE_WINDOW_SECONDS = 60
+RATE_LIMIT = 120
+_REQUESTS: dict[str, list[float]] = {}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,13 +31,45 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
+        self._security_headers()
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
 
     def _authorized(self) -> bool:
-        expected = os.environ.get("APP_API_KEY")
-        return not expected or self.headers.get("X-API-Key") == expected
+        expected = os.environ.get("APP_API_KEY", "").strip()
+        supplied = self.headers.get("X-API-Key", "")
+        if not expected:
+            # Fail closed in production: an omitted Railway variable must not
+            # turn all student, OCR and email endpoints into public endpoints.
+            return os.environ.get("ALLOW_UNAUTHENTICATED_API", "") == "1" and os.environ.get("APP_ENV", "").lower() in {"development", "test"}
+        return bool(supplied) and hmac.compare_digest(supplied, expected)
+
+    def _security_headers(self) -> None:
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "strict-origin-when-cross-origin")
+        self.send_header("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+
+    def _rate_limited(self) -> bool:
+        address = self.client_address[0] if self.client_address else "unknown"
+        now = time.monotonic()
+        recent = [stamp for stamp in _REQUESTS.get(address, []) if now - stamp < RATE_WINDOW_SECONDS]
+        if len(recent) >= RATE_LIMIT:
+            _REQUESTS[address] = recent
+            return True
+        recent.append(now)
+        _REQUESTS[address] = recent
+        return False
+
+    def _request_size(self) -> int:
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError as exc:
+            raise ValueError("Content-Length inválido") from exc
+        if length < 0 or length > MAX_REQUEST_BYTES:
+            raise ValueError("Requisição excede o limite permitido")
+        return length
 
     def do_GET(self) -> None:
         path = urlparse(self.path).path
@@ -49,6 +87,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._print_page()
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
+        if self._rate_limited():
+            return self._json({"error": "too_many_requests"}, 429)
         if path == "/api/mastery":
             query = parse_qs(urlparse(self.path).query)
             return self._json(COURSE.mastery(int(query["student"][0]), query["skill"][0]))
@@ -74,7 +114,7 @@ class Handler(BaseHTTPRequestHandler):
         if STATIC_DIR not in target.parents or not target.is_file():
             return self._json({"error": "not_found"}, 404)
         data = target.read_bytes()
-        self.send_response(200); self.send_header("Content-Type", content_type)
+        self.send_response(200); self.send_header("Content-Type", content_type); self._security_headers()
         self.send_header("Cache-Control", "no-store" if filename.endswith(".html") else "public, max-age=300")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
@@ -92,7 +132,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "not_found"}, 404)
         content = self._render_markdown(target.read_text(encoding="utf-8"))
         body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page article{{background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);color:#3e3a35;line-height:1.7}}.reading-page h1,.reading-page h2,.reading-page h3{{color:#151515;line-height:1.15}}.reading-page h1{{font-size:34px}}.reading-page h2{{font-size:25px;margin-top:36px}}.reading-page pre{{white-space:pre-wrap;background:#f5f3ef;padding:18px;overflow:auto;font:13px/1.55 var(--mono)}}.reading-page code{{font-family:var(--mono);background:#f5f3ef;padding:2px 5px}}.reading-page .formula{{font-family:inherit;color:#151515;font-weight:600;white-space:nowrap}}.reading-page li{{margin:7px 0}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><article>{content}</article></main></body></html>".encode()
-        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self._security_headers()
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
@@ -156,7 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}
         </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: ATLAS-TJPB-________________</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐</span>" for i in range(1, len(questions) + 1)) + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
         data = body.encode()
-        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store")
+        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self._security_headers()
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
     def _scan_upload(self, body: bytes) -> tuple[str, bytes]:
@@ -181,19 +221,24 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
+        if self._rate_limited():
+            return self._json({"error": "too_many_requests"}, 429)
         try:
             path = urlparse(self.path).path
             if path == "/api/ocr":
-                length = int(self.headers.get("Content-Length", "0"))
+                length = self._request_size()
                 filename, scan = self._scan_upload(self.rfile.read(length))
                 result = process_scan(scan, filename, self.headers.get("X-OCR-Protocol", ""))
                 return self._json(result)
-            length = int(self.headers.get("Content-Length", "0"))
+            length = self._request_size()
             payload = json.loads(self.rfile.read(length) or b"{}")
             if path == "/api/student":
                 return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
             if path == "/api/seed":
-                count = COURSE.import_questions(load_questions(payload.get("file", "data/questions.json")))
+                source = payload.get("file", "data/questions.json")
+                if source != "data/questions.json":
+                    raise ValueError("O endpoint de seed aceita apenas o banco oficial")
+                count = COURSE.import_questions(load_questions(APP_DIR / source))
                 return self._json({"imported": count})
             if path == "/api/answer":
                 return self._json(COURSE.answer(int(payload["student_id"]), payload["question_id"], payload["selected"]))

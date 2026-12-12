@@ -43,6 +43,10 @@ class AdaptiveCourseTests(unittest.TestCase):
         exam = self.course.generate_exam(self.student, 4)
         self.assertEqual(len(exam), len({q.id for q in exam}))
 
+    def test_full_simulado_matches_proof_length(self):
+        exam = self.course.generate_exam(self.student, 60)
+        self.assertEqual(len(exam), 60)
+
     def test_exam_cycle_records_score_and_progress(self):
         exam = self.course.create_exam(self.student, 4, "Simulado 01")
         self.assertEqual(exam["total"], 4)

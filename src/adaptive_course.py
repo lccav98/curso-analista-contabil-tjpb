@@ -1,7 +1,7 @@
 """Motor adaptativo local para o curso de Analista Contábil TJPB.
 
-Implementa uma progressão inspirada no Kumon: habilidade -> dificuldade -> domínio,
-com repetição espaçada e nova questão do mesmo fundamento, nunca a mesma questão.
+Implementa uma progressão por habilidade, dificuldade e domínio,
+com repetição espaçada e nova questão do mesmo fundamento.
 """
 from __future__ import annotations
 
@@ -17,6 +17,13 @@ from email.message import EmailMessage
 from contextlib import closing
 from pathlib import Path
 from typing import Iterable
+
+STUDY_REFERENCES = {
+    "balanco_patrimonial": ("Contabilidade Geral — equação e demonstrações", "contabilidade-geral", "Revise Ativo = Passivo + PL e identifique se o fato altera o resultado ou apenas troca contas."),
+    "pcasp_natureza": ("Contabilidade Pública — PCASP e variações patrimoniais", "contabilidade-publica", "Revise natureza da informação e diferencie variação qualitativa de quantitativa."),
+    "lrf_despesa": ("AFO e LRF — planejamento, despesa e transparência", "afo-e-lrf", "Revise PPA, LDO, LOA, etapas da despesa, RREO e RGF."),
+    "auditoria_risco": ("Auditoria — risco, materialidade e evidência", "auditoria-e-governanca", "Revise como o risco define natureza, época e extensão dos procedimentos."),
+}
 
 
 SCHEMA = """
@@ -50,6 +57,25 @@ CREATE TABLE IF NOT EXISTS email_log (
   subject TEXT NOT NULL,
   sent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   status TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exam_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  student_id INTEGER NOT NULL REFERENCES students(id),
+  title TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  finished_at TEXT,
+  score INTEGER,
+  total INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS exam_items (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  exam_id INTEGER NOT NULL REFERENCES exam_runs(id),
+  position INTEGER NOT NULL,
+  question_id TEXT NOT NULL REFERENCES questions(id),
+  selected TEXT,
+  correct INTEGER,
+  answered_at TEXT,
+  UNIQUE(exam_id, position)
 );
 """
 
@@ -135,8 +161,12 @@ class AdaptiveCourse:
             db.execute("INSERT INTO attempts(student_id, question_id, skill, correct) VALUES (?, ?, ?, ?)",
                        (student_id, question_id, row["skill"], correct))
             db.commit()
+        title, anchor, review = STUDY_REFERENCES.get(
+            row["skill"], (row["skill"], "", "Revise o fundamento indicado na explicação antes de continuar."))
+        next_question = self.next_question(student_id, row["skill"])
         return {"correct": bool(correct), "skill": row["skill"], "explanation": row["explanation"],
-                "next_question": self.next_question(student_id, row["skill"])}
+                "study_reference": {"title": title, "section": f"Seção: {title}", "url": f"/apostila#{anchor}", "review": review},
+                "next_question": self.public_question(next_question, 1) if next_question else None}
 
     def generate_exam(self, student_id: int, count: int = 10) -> list[Question]:
         with closing(self.connect()) as db:
@@ -158,6 +188,72 @@ class AdaptiveCourse:
             else:
                 break
         return result
+
+    def create_exam(self, student_id: int, count: int = 10, title: str = "Prova simulada") -> dict:
+        questions = self.generate_exam(student_id, max(1, min(count, 100)))
+        if not questions:
+            raise ValueError("Banco de questões vazio ou sem questões disponíveis")
+        with closing(self.connect()) as db:
+            student = db.execute("SELECT id FROM students WHERE id = ?", (student_id,)).fetchone()
+            if student is None:
+                raise ValueError(f"Aluno inexistente: {student_id}")
+            cur = db.execute("INSERT INTO exam_runs(student_id, title, total) VALUES (?, ?, ?)",
+                             (student_id, title, len(questions)))
+            exam_id = int(cur.lastrowid)
+            db.executemany("INSERT INTO exam_items(exam_id, position, question_id) VALUES (?, ?, ?)",
+                           [(exam_id, pos, q.id) for pos, q in enumerate(questions, 1)])
+            db.commit()
+        return {"id": exam_id, "title": title, "total": len(questions),
+                "questions": [self.public_question(q, pos) for pos, q in enumerate(questions, 1)]}
+
+    @staticmethod
+    def public_question(question: Question, position: int) -> dict:
+        return {"position": position, "id": question.id, "skill": question.skill,
+                "difficulty": question.difficulty, "prompt": question.prompt,
+                "options": question.options, "source": question.source}
+
+    def answer_exam_item(self, exam_id: int, position: int, selected: str) -> dict:
+        with closing(self.connect()) as db:
+            row = db.execute("""SELECT ei.*, q.answer, q.explanation, q.skill
+              FROM exam_items ei JOIN questions q ON q.id = ei.question_id
+              WHERE ei.exam_id = ? AND ei.position = ?""", (exam_id, position)).fetchone()
+            if row is None:
+                raise ValueError("Item de prova inexistente")
+            selected = selected.strip().upper()
+            correct = int(selected == row["answer"].upper())
+            db.execute("""UPDATE exam_items
+                        SET selected = ?, correct = ?, answered_at = CURRENT_TIMESTAMP
+                        WHERE id = ?""", (selected, correct, row["id"]))
+            db.commit()
+        return {"exam_id": exam_id, "position": position, "selected": selected,
+                "correct": bool(correct), "explanation": row["explanation"]}
+
+    def finish_exam(self, exam_id: int) -> dict:
+        with closing(self.connect()) as db:
+            exam = db.execute("SELECT * FROM exam_runs WHERE id = ?", (exam_id,)).fetchone()
+            if exam is None:
+                raise ValueError("Prova inexistente")
+            rows = db.execute("SELECT correct FROM exam_items WHERE exam_id = ?", (exam_id,)).fetchall()
+            answered = [r for r in rows if r["correct"] is not None]
+            score = sum(int(r["correct"]) for r in answered)
+            db.execute("UPDATE exam_runs SET finished_at = CURRENT_TIMESTAMP, score = ? WHERE id = ?",
+                       (score, exam_id))
+            db.commit()
+        return {"exam_id": exam_id, "score": score, "answered": len(answered), "total": exam["total"],
+                "accuracy": round(score / len(answered), 4) if answered else 0.0}
+
+    def progress(self, student_id: int) -> list[dict]:
+        with closing(self.connect()) as db:
+            rows = db.execute("""SELECT id, title, created_at, finished_at, score, total
+              FROM exam_runs WHERE student_id = ? ORDER BY id""", (student_id,)).fetchall()
+        points = []
+        for index, row in enumerate(rows, 1):
+            accuracy = (row["score"] / row["total"]) if row["score"] is not None and row["total"] else 0.0
+            points.append({"exam_id": row["id"], "label": f"Prova {index:02d}", "title": row["title"],
+                           "date": row["finished_at"] or row["created_at"], "score": row["score"],
+                           "total": row["total"], "accuracy": round(accuracy, 4),
+                           "status": "concluída" if row["finished_at"] else "em andamento"})
+        return points
 
     def send_exam_email(self, student_id: int, questions: list[Question], *, send: bool = False) -> str:
         with closing(self.connect()) as db:

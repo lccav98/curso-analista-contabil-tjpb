@@ -4,11 +4,14 @@ from __future__ import annotations
 import json
 import os
 import html
+import re
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from src.adaptive_course import AdaptiveCourse, load_questions
+from src.ocr_pipeline import process_scan
 
 
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
@@ -21,6 +24,7 @@ class Handler(BaseHTTPRequestHandler):
         data = json.dumps(payload, ensure_ascii=False, default=str).encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -41,6 +45,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._markdown_page("APOSTILA-INTENSIVA.md", "Apostila Intensiva — Analista Contador TJPB")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
+        if path == "/prova":
+            return self._print_page()
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if path == "/api/mastery":
@@ -50,6 +56,10 @@ class Handler(BaseHTTPRequestHandler):
             query = parse_qs(urlparse(self.path).query)
             q = COURSE.next_question(int(query["student"][0]), query["skill"][0])
             return self._json({"question": q}, 200) if q else self._json({"question": None}, 404)
+        if path == "/api/progress":
+            query = parse_qs(urlparse(self.path).query)
+            return self._json({"student_id": int(query["student"][0]),
+                               "exams": COURSE.progress(int(query["student"][0]))})
         if path == "/":
             body = b"<h1>Curso Adaptativo TJPB</h1><p>API ativa. Consulte /health.</p>"
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -65,6 +75,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"error": "not_found"}, 404)
         data = target.read_bytes()
         self.send_response(200); self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "no-store" if filename.endswith(".html") else "public, max-age=300")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
     def _app_file(self, filename: str, content_type: str) -> None:
@@ -79,28 +90,108 @@ class Handler(BaseHTTPRequestHandler):
         target = (APP_DIR / filename).resolve()
         if APP_DIR not in target.parents or not target.is_file():
             return self._json({"error": "not_found"}, 404)
-        content = html.escape(target.read_text(encoding="utf-8"))
-        body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page pre{{white-space:pre-wrap;font:14px/1.75 var(--sans);color:#3e3a35;background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);overflow:auto}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><pre>{content}</pre></main></body></html>".encode()
+        content = self._render_markdown(target.read_text(encoding="utf-8"))
+        body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page article{{background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);color:#3e3a35;line-height:1.7}}.reading-page h1,.reading-page h2,.reading-page h3{{color:#151515;line-height:1.15}}.reading-page h1{{font-size:34px}}.reading-page h2{{font-size:25px;margin-top:36px}}.reading-page pre{{white-space:pre-wrap;background:#f5f3ef;padding:18px;overflow:auto;font:13px/1.55 var(--mono)}}.reading-page code{{font-family:var(--mono);background:#f5f3ef;padding:2px 5px}}.reading-page li{{margin:7px 0}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><article>{content}</article></main></body></html>".encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    @staticmethod
+    def _render_markdown(source: str) -> str:
+        output = []
+        paragraph = []
+        in_code = False
+        code_lines = []
+        def flush_paragraph():
+            if paragraph:
+                output.append("<p>" + html.escape(" ".join(paragraph)) + "</p>")
+                paragraph.clear()
+        for line in source.splitlines():
+            if line.strip().startswith("```"):
+                flush_paragraph()
+                if in_code:
+                    output.append("<pre><code>" + html.escape("\n".join(code_lines)) + "</code></pre>")
+                    code_lines.clear()
+                in_code = not in_code
+                continue
+            if in_code:
+                code_lines.append(line)
+                continue
+            stripped = line.strip()
+            if not stripped:
+                flush_paragraph(); continue
+            heading = re.match(r"^(#{1,3})\s+(.*)$", stripped)
+            if heading:
+                flush_paragraph(); level = len(heading.group(1)); text = heading.group(2); anchor = ""
+                anchor_match = re.search(r"\s*\{#([a-zA-Z0-9_-]+)\}$", text)
+                if anchor_match:
+                    anchor = f" id='{anchor_match.group(1)}'"; text = text[:anchor_match.start()]
+                output.append(f"<h{level}{anchor}>" + html.escape(text) + f"</h{level}>"); continue
+            item = re.match(r"^[-*]\s+(.*)$", stripped)
+            if item:
+                flush_paragraph(); output.append("<li>" + html.escape(item.group(1)) + "</li>"); continue
+            paragraph.append(stripped)
+        flush_paragraph()
+        if in_code:
+            output.append("<pre><code>" + html.escape("\n".join(code_lines)) + "</code></pre>")
+        return "\n".join(output)
+
+    def _print_page(self) -> None:
+        body = """<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Prova impressa — Atlas Contábil</title><style>
+        body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.answer-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}@media print{.toolbar{display:none}body{padding:0}.page-break{break-before:page}}
+        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir esta prova</button><p>Use a folha de respostas padronizada e devolva o scan/foto pelo fluxo de OCR da plataforma. Não dobre nem corte os marcadores de canto.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: ATLAS-TJPB-________________</span></div><p><b>Instruções:</b> simule o ambiente de sala, marque uma única alternativa por questão e preencha o protocolo exatamente como impresso. A correção só é finalizada após a validação do OCR.</p><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐ &nbsp; E ☐</span>" for i in range(1, 61)) + """</div><div class='page-break'></div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações para a revisão:</p><p>________________________________________________________________________________</p><p>________________________________________________________________________________</p></body></html>"""
+        data = body.encode()
+        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+    def _scan_upload(self, body: bytes) -> tuple[str, bytes]:
+        content_type = self.headers.get("Content-Type", "")
+        marker = "boundary="
+        if marker not in content_type:
+            raise ValueError("Content-Type multipart/form-data ausente")
+        boundary = ("--" + content_type.split(marker, 1)[1].strip().strip('"')).encode()
+        for part in body.split(boundary):
+            if b'name="scan"' not in part:
+                continue
+            header, separator, content = part.partition(b"\r\n\r\n")
+            if not separator:
+                continue
+            filename = "scan.bin"
+            match = re.search(rb'filename="([^"]+)"', header)
+            if match:
+                filename = match.group(1).decode("utf-8", errors="replace")
+            return filename, content.rstrip(b"\r\n-")
+        raise ValueError("Envie o arquivo no campo scan")
 
     def do_POST(self) -> None:
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
-        length = int(self.headers.get("Content-Length", "0"))
-        payload = json.loads(self.rfile.read(length) or b"{}")
         try:
-            if self.path == "/api/student":
+            path = urlparse(self.path).path
+            if path == "/api/ocr":
+                length = int(self.headers.get("Content-Length", "0"))
+                filename, scan = self._scan_upload(self.rfile.read(length))
+                result = process_scan(scan, filename, self.headers.get("X-OCR-Protocol", ""))
+                return self._json(result)
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = json.loads(self.rfile.read(length) or b"{}")
+            if path == "/api/student":
                 return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
-            if self.path == "/api/seed":
+            if path == "/api/seed":
                 count = COURSE.import_questions(load_questions(payload.get("file", "data/questions.json")))
                 return self._json({"imported": count})
-            if self.path == "/api/answer":
+            if path == "/api/answer":
                 return self._json(COURSE.answer(int(payload["student_id"]), payload["question_id"], payload["selected"]))
-            if self.path == "/api/email-preview":
+            if path == "/api/email-preview":
                 questions = COURSE.generate_exam(int(payload["student_id"]), int(payload.get("count", 10)))
                 return self._json({"message": COURSE.send_exam_email(int(payload["student_id"]), questions, send=False)})
-        except (KeyError, ValueError, json.JSONDecodeError) as exc:
+            if path == "/api/exam":
+                return self._json(COURSE.create_exam(int(payload["student_id"]), int(payload.get("count", 10)), payload.get("title", "Prova simulada")), 201)
+            if path == "/api/exam/answer":
+                return self._json(COURSE.answer_exam_item(int(payload["exam_id"]), int(payload["position"]), payload["selected"]))
+            if path == "/api/exam/finish":
+                return self._json(COURSE.finish_exam(int(payload["exam_id"])))
+        except (KeyError, ValueError, json.JSONDecodeError, TypeError) as exc:
             return self._json({"error": str(exc)}, 400)
         self._json({"error": "not_found"}, 404)
 

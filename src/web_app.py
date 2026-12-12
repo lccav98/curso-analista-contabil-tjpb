@@ -147,6 +147,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _print_page(self) -> None:
         questions = load_questions(APP_DIR / "data" / "questions.json")
+        questions = (questions * ((60 + len(questions) - 1) // len(questions)))[:60]
         question_html = []
         for number, question in enumerate(questions, 1):
             options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in question.options.items())

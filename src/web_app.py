@@ -91,10 +91,17 @@ class Handler(BaseHTTPRequestHandler):
         if APP_DIR not in target.parents or not target.is_file():
             return self._json({"error": "not_found"}, 404)
         content = self._render_markdown(target.read_text(encoding="utf-8"))
-        body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page article{{background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);color:#3e3a35;line-height:1.7}}.reading-page h1,.reading-page h2,.reading-page h3{{color:#151515;line-height:1.15}}.reading-page h1{{font-size:34px}}.reading-page h2{{font-size:25px;margin-top:36px}}.reading-page pre{{white-space:pre-wrap;background:#f5f3ef;padding:18px;overflow:auto;font:13px/1.55 var(--mono)}}.reading-page code{{font-family:var(--mono);background:#f5f3ef;padding:2px 5px}}.reading-page li{{margin:7px 0}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><article>{content}</article></main></body></html>".encode()
+        body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page article{{background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);color:#3e3a35;line-height:1.7}}.reading-page h1,.reading-page h2,.reading-page h3{{color:#151515;line-height:1.15}}.reading-page h1{{font-size:34px}}.reading-page h2{{font-size:25px;margin-top:36px}}.reading-page pre{{white-space:pre-wrap;background:#f5f3ef;padding:18px;overflow:auto;font:13px/1.55 var(--mono)}}.reading-page code{{font-family:var(--mono);background:#f5f3ef;padding:2px 5px}}.reading-page .formula{{font-family:inherit;color:#151515;font-weight:600;white-space:nowrap}}.reading-page li{{margin:7px 0}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><article>{content}</article></main></body></html>".encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
+
+    @staticmethod
+    def _inline_markdown(text: str) -> str:
+        escaped = html.escape(text)
+        escaped = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", escaped)
+        escaped = re.sub(r"`([^`]+)`", r"<span class='formula'>\1</span>", escaped)
+        return escaped
 
     @staticmethod
     def _render_markdown(source: str) -> str:
@@ -104,7 +111,7 @@ class Handler(BaseHTTPRequestHandler):
         code_lines = []
         def flush_paragraph():
             if paragraph:
-                output.append("<p>" + html.escape(" ".join(paragraph)) + "</p>")
+                output.append("<p>" + Handler._inline_markdown(" ".join(paragraph)) + "</p>")
                 paragraph.clear()
         for line in source.splitlines():
             if line.strip().startswith("```"):
@@ -129,17 +136,24 @@ class Handler(BaseHTTPRequestHandler):
                 output.append(f"<h{level}{anchor}>" + html.escape(text) + f"</h{level}>"); continue
             item = re.match(r"^[-*]\s+(.*)$", stripped)
             if item:
-                flush_paragraph(); output.append("<li>" + html.escape(item.group(1)) + "</li>"); continue
+                flush_paragraph(); output.append("<li>" + Handler._inline_markdown(item.group(1)) + "</li>"); continue
             paragraph.append(stripped)
-        flush_paragraph()
+        if paragraph:
+            output.append("<p>" + Handler._inline_markdown(" ".join(paragraph)) + "</p>")
+            paragraph.clear()
         if in_code:
             output.append("<pre><code>" + html.escape("\n".join(code_lines)) + "</code></pre>")
         return "\n".join(output)
 
     def _print_page(self) -> None:
+        questions = load_questions(APP_DIR / "data" / "questions.json")
+        question_html = []
+        for number, question in enumerate(questions, 1):
+            options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in question.options.items())
+            question_html.append(f"<article class='question'><h3>{number}. {html.escape(question.prompt)}</h3><ul>{options}</ul></article>")
         body = """<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Prova impressa — Atlas Contábil</title><style>
-        body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr 1fr;gap:10px}.answer-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}@media print{.toolbar{display:none}body{padding:0}.page-break{break-before:page}}
-        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir esta prova</button><p>Use a folha de respostas padronizada e devolva o scan/foto pelo fluxo de OCR da plataforma. Não dobre nem corte os marcadores de canto.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: ATLAS-TJPB-________________</span></div><p><b>Instruções:</b> simule o ambiente de sala, marque uma única alternativa por questão e preencha o protocolo exatamente como impresso. A correção só é finalizada após a validação do OCR.</p><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐ &nbsp; E ☐</span>" for i in range(1, 61)) + """</div><div class='page-break'></div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações para a revisão:</p><p>________________________________________________________________________________</p><p>________________________________________________________________________________</p></body></html>"""
+        body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}
+        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: ATLAS-TJPB-________________</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐</span>" for i in range(1, len(questions) + 1)) + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
         data = body.encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)

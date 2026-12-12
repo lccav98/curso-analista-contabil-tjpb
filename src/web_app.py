@@ -4,12 +4,14 @@ from __future__ import annotations
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from src.adaptive_course import AdaptiveCourse, load_questions
 
 
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -29,6 +31,10 @@ class Handler(BaseHTTPRequestHandler):
         path = urlparse(self.path).path
         if path == "/health":
             return self._json({"status": "ok", "service": "curso-adaptativo-tjpb"})
+        if path == "/" or path == "/index.html":
+            return self._static("index.html", "text/html; charset=utf-8")
+        if path.startswith("/static/"):
+            return self._static(path.removeprefix("/static/"), self._content_type(path))
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if path == "/api/mastery":
@@ -43,6 +49,17 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
         self._json({"error": "not_found"}, 404)
+
+    def _content_type(self, path: str) -> str:
+        return {".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8"}.get(Path(path).suffix, "application/octet-stream")
+
+    def _static(self, filename: str, content_type: str) -> None:
+        target = (STATIC_DIR / filename).resolve()
+        if STATIC_DIR not in target.parents or not target.is_file():
+            return self._json({"error": "not_found"}, 404)
+        data = target.read_bytes()
+        self.send_response(200); self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
     def do_POST(self) -> None:
         if not self._authorized():

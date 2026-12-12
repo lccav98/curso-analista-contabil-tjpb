@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/static/"):
             return self._static(path.removeprefix("/static/"), self._content_type(path))
         if path == "/apostila":
-            return self._markdown_page("APOSTILA-INTENSIVA.md", "Apostila Intensiva — Analista Contador TJPB")
+            return self._static("apostila.html", "text/html; charset=utf-8")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
         if path == "/prova":

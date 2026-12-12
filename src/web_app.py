@@ -12,6 +12,7 @@ from src.adaptive_course import AdaptiveCourse, load_questions
 
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+APP_DIR = STATIC_DIR.parent
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -35,6 +36,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("index.html", "text/html; charset=utf-8")
         if path.startswith("/static/"):
             return self._static(path.removeprefix("/static/"), self._content_type(path))
+        if path == "/APOSTILA-INTENSIVA.md" or path.startswith("/docs/"):
+            return self._app_file(path.lstrip("/"), "text/markdown; charset=utf-8")
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if path == "/api/mastery":
@@ -56,6 +59,14 @@ class Handler(BaseHTTPRequestHandler):
     def _static(self, filename: str, content_type: str) -> None:
         target = (STATIC_DIR / filename).resolve()
         if STATIC_DIR not in target.parents or not target.is_file():
+            return self._json({"error": "not_found"}, 404)
+        data = target.read_bytes()
+        self.send_response(200); self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+    def _app_file(self, filename: str, content_type: str) -> None:
+        target = (APP_DIR / filename).resolve()
+        if APP_DIR not in target.parents or not target.is_file():
             return self._json({"error": "not_found"}, 404)
         data = target.read_bytes()
         self.send_response(200); self.send_header("Content-Type", content_type)

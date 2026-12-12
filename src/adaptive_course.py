@@ -19,10 +19,10 @@ from pathlib import Path
 from typing import Iterable
 
 STUDY_REFERENCES = {
-    "balanco_patrimonial": ("Contabilidade Geral — equação e demonstrações", "contabilidade-geral", "Revise Ativo = Passivo + PL e identifique se o fato altera o resultado ou apenas troca contas."),
-    "pcasp_natureza": ("Contabilidade Pública — PCASP e variações patrimoniais", "contabilidade-publica", "Revise natureza da informação e diferencie variação qualitativa de quantitativa."),
-    "lrf_despesa": ("AFO e LRF — planejamento, despesa e transparência", "afo-e-lrf", "Revise PPA, LDO, LOA, etapas da despesa, RREO e RGF."),
-    "auditoria_risco": ("Auditoria — risco, materialidade e evidência", "auditoria-e-governanca", "Revise como o risco define natureza, época e extensão dos procedimentos."),
+    "balanco_patrimonial": {"title": "Contabilidade Geral — equação e demonstrações", "anchor": "contabilidade-geral", "review": "Revise Ativo = Passivo + PL.", "lesson": "O ativo reúne recursos controlados; o passivo reúne obrigações; o PL é a diferença entre ativo e passivo.", "steps": ["Identifique as contas afetadas.", "Veja se o fato muda o resultado.", "Confira o efeito no ativo, passivo e PL."], "trap": "Trocar contas do ativo não é o mesmo que gerar receita ou despesa."},
+    "pcasp_natureza": {"title": "Contabilidade Pública — PCASP e variações patrimoniais", "anchor": "contabilidade-publica", "review": "Revise os enfoques patrimonial, orçamentário e de controle.", "lesson": "Variação qualitativa troca elementos sem alterar o PL. Variação quantitativa altera o PL. O PCASP organiza a informação contábil pública.", "steps": ["Identifique o enfoque cobrado.", "Classifique o fato como qualitativo ou quantitativo.", "Só depois analise o lançamento."], "trap": "Entrada de dinheiro não é automaticamente receita patrimonial."},
+    "lrf_despesa": {"title": "AFO e LRF — planejamento, despesa e transparência", "anchor": "afo-e-lrf", "review": "Revise PPA, LDO, LOA, empenho, liquidação, pagamento, RREO e RGF.", "lesson": "PPA planeja, LDO orienta e LOA autoriza. Na despesa, a ordem é empenho, liquidação e pagamento.", "steps": ["Identifique o instrumento ou etapa.", "Verifique a ordem cronológica.", "Diferencie execução orçamentária de limite fiscal."], "trap": "RREO acompanha execução; RGF acompanha limites e condições fiscais."},
+    "auditoria_risco": {"title": "Auditoria — risco, materialidade e evidência", "anchor": "auditoria-e-governanca", "review": "Revise como o risco define natureza, época e extensão dos procedimentos.", "lesson": "Risco de auditoria é emitir conclusão inadequada. Risco maior exige resposta mais robusta e evidência mais persuasiva.", "steps": ["Avalie o risco de distorção.", "Escolha o procedimento adequado.", "Obtenha evidência e forme a conclusão."], "trap": "Risco alto não autoriza reduzir testes."},
 }
 
 
@@ -161,40 +161,25 @@ class AdaptiveCourse:
             db.execute("INSERT INTO attempts(student_id, question_id, skill, correct) VALUES (?, ?, ?, ?)",
                        (student_id, question_id, row["skill"], correct))
             db.commit()
-        title, anchor, review = STUDY_REFERENCES.get(
-            row["skill"], (row["skill"], "", "Revise o fundamento indicado na explicação antes de continuar."))
+        reference = STUDY_REFERENCES.get(row["skill"], {"title": row["skill"], "anchor": "", "review": "Revise o fundamento indicado na explicação.", "lesson": row["explanation"], "steps": ["Leia a explicação.", "Escreva a regra.", "Resolva uma questão nova."], "trap": "Não avance sem entender o erro."})
         next_question = self.next_question(student_id, row["skill"])
         return {"correct": bool(correct), "skill": row["skill"], "explanation": row["explanation"],
-                "study_reference": {"title": title, "section": f"Seção: {title}", "url": f"/apostila#{anchor}", "review": review},
+                "study_reference": {**reference, "section": f"Seção: {reference['title']}", "url": f"/apostila#{reference['anchor']}"},
                 "next_question": self.public_question(next_question, 1) if next_question else None}
 
     def generate_exam(self, student_id: int, count: int = 10) -> list[Question]:
         with closing(self.connect()) as db:
-            skills = [r["skill"] for r in db.execute("SELECT DISTINCT skill FROM questions").fetchall()]
-        result: list[Question] = []
-        for skill in skills:
-            if len(result) >= count:
-                break
-            q = self.next_question(student_id, skill, {item.id for item in result})
-            if q:
-                result.append(q)
-        while len(result) < count:
-            for skill in skills:
-                q = self.next_question(student_id, skill, {item.id for item in result})
-                if q:
-                    result.append(q)
-                if len(result) >= count:
-                    break
-            else:
-                break
-        # O simulado precisa reproduzir o tamanho da prova mesmo enquanto o banco cresce.
-        # Quando as questões inéditas acabam, completa o caderno com posições equivalentes.
-        if result and len(result) < count:
-            base = list(result)
-            cursor = 0
-            while len(result) < count:
-                result.append(base[cursor % len(base)])
-                cursor += 1
+            rows = db.execute("SELECT * FROM questions ORDER BY skill, difficulty, id").fetchall()
+        pool = [Question(row["id"], row["skill"], row["difficulty"], row["prompt"],
+                         json.loads(row["options_json"]), row["answer"], row["explanation"], row["source"])
+                for row in rows]
+        random.shuffle(pool)
+        result = pool[:count]
+        if len(result) < count:
+            raise ValueError(
+                f"Banco insuficiente para o simulado: {len(result)} questões inéditas disponíveis; "
+                f"são necessárias {count}. Não serão usadas questões repetidas."
+            )
         return result
 
     def create_exam(self, student_id: int, count: int = 10, title: str = "Prova simulada") -> dict:
@@ -297,8 +282,28 @@ class AdaptiveCourse:
 
 
 def load_questions(path: str | Path) -> list[Question]:
-    data = json.loads(Path(path).read_text(encoding="utf-8"))
-    return [Question(**item) for item in data]
+    source_path = Path(path)
+    data = json.loads(source_path.read_text(encoding="utf-8"))
+    extra_path = source_path.with_name("questions_extra.json")
+    if extra_path.exists():
+        data.extend(json.loads(extra_path.read_text(encoding="utf-8")))
+    questions = [Question(**item) for item in data]
+    required = {"A", "B", "C", "D", "E"}
+    errors = []
+    seen = set()
+    for question in questions:
+        if question.id in seen:
+            errors.append(f"{question.id}: identificador repetido")
+        seen.add(question.id)
+        if set(question.options) != required:
+            errors.append(f"{question.id}: a questão deve ter exatamente as alternativas A-E")
+        if question.answer not in required:
+            errors.append(f"{question.id}: resposta correta fora de A-E")
+        if not question.prompt.strip() or not question.explanation.strip():
+            errors.append(f"{question.id}: enunciado e explicação são obrigatórios")
+    if errors:
+        raise ValueError("Banco de questões inválido:\n- " + "\n- ".join(errors))
+    return questions
 
 
 def main() -> None:
@@ -322,3 +327,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

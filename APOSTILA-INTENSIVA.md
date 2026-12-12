@@ -2,7 +2,7 @@
 
 ## Como usar esta apostila
 
-Esta é uma apostila de revisão estratégica para a janela de **12/12/2026 a 23/01/2027**, com prova em **24/01/2027**. Ela não substitui a leitura integral das normas nem o material completo do acervo; serve para decidir o que estudar primeiro, revisar fundamentos e direcionar questões.
+Esta é uma apostila de revisão orientada por questões para a janela de **12/12/2026 a 23/01/2027**, com prova em **24/01/2027**. Comece pelo simulado completo. Use cada bloco apenas para corrigir o erro encontrado e volte imediatamente a uma questão nova do mesmo fundamento.
 
 **Prova:** 60 questões objetivas (20 gerais e 40 específicas) + estudo de caso discursivo de 30 linhas, valendo 40 pontos. A prova ocorre das 13h às 18h; os portões fecham às 12h30, no horário de Brasília.
 

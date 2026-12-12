@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import html
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -36,8 +37,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("index.html", "text/html; charset=utf-8")
         if path.startswith("/static/"):
             return self._static(path.removeprefix("/static/"), self._content_type(path))
-        if path == "/APOSTILA-INTENSIVA.md" or path.startswith("/docs/"):
-            return self._app_file(path.lstrip("/"), "text/markdown; charset=utf-8")
+        if path == "/apostila":
+            return self._markdown_page("APOSTILA-INTENSIVA.md", "Apostila Intensiva — Analista Contador TJPB")
+        if path == "/metodo":
+            return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if path == "/api/mastery":
@@ -71,6 +74,15 @@ class Handler(BaseHTTPRequestHandler):
         data = target.read_bytes()
         self.send_response(200); self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+    def _markdown_page(self, filename: str, title: str) -> None:
+        target = (APP_DIR / filename).resolve()
+        if APP_DIR not in target.parents or not target.is_file():
+            return self._json({"error": "not_found"}, 404)
+        content = html.escape(target.read_text(encoding="utf-8"))
+        body = f"<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>{html.escape(title)}</title><link rel='stylesheet' href='/static/styles.css'><style>.reading-page{{max-width:860px;padding-top:55px;padding-bottom:90px}}.reading-page pre{{white-space:pre-wrap;font:14px/1.75 var(--sans);color:#3e3a35;background:#fff;padding:40px;margin-top:40px;box-shadow:0 14px 40px rgba(36,31,25,.06);overflow:auto}}</style></head><body><main class='reading-page section-shell'><a class='text-link' href='/'>← Voltar ao início</a><pre>{content}</pre></main></body></html>".encode()
+        self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body)
 
     def do_POST(self) -> None:
         if not self._authorized():

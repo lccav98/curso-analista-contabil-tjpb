@@ -114,11 +114,30 @@ Regra prática: quanto maior o risco de distorção relevante, mais persuasiva d
 
 Use quatro movimentos: **diagnosticar o problema → citar o fundamento normativo → aplicar ao caso → concluir com encaminhamento técnico**. Treine situações integradas de PCASP/DCASP, LRF, auditoria, demonstrações e cálculos judiciais. Não escreva uma aula; responda exatamente aos comandos do enunciado.
 
-## 9. Caderno de erros
+## 9. Leitura estratégica de questões FGV
+
+Não há alternativa “mais FGV” nem padrão confiável de letra. O que existe é uma cobrança que frequentemente exige atenção ao comando, às condições do caso e ao detalhe técnico que muda o resultado. Use este protocolo:
+
+1. **Leia primeiro o comando.** Circule mentalmente “correta”, “incorreta”, “exceto”, “necessariamente”, “respectivamente” e “em regra”. Uma questão pode ter quatro afirmações verdadeiras e pedir a exceção.
+2. **Separe fato, hipótese e pergunta.** Em Contabilidade, anote data, regime, valor, vida útil, taxa, norma citada e se o efeito é patrimonial, orçamentário ou financeiro.
+3. **Identifique a operação cognitiva.** A alternativa pede conceito, reconhecimento, mensuração, lançamento, apresentação, divulgação, cálculo ou comparação? Resolva apenas essa operação.
+4. **Teste a alternativa contra a regra.** Procure o ponto de divergência: base de mensuração, momento do reconhecimento, classificação, sinal, unidade, prazo ou exceção normativa.
+5. **Desconfie de absolutos, mas não os elimine automaticamente.** “Sempre”, “nunca”, “somente” e “em qualquer hipótese” merecem conferência na norma; às vezes são exatamente a resposta correta quando o dispositivo é taxativo.
+6. **Faça estimativa de ordem de grandeza.** Em cálculo, confira sinal, casas decimais, percentual, período e se o resultado é plausível antes de olhar as opções.
+7. **Não use tamanho ou linguagem rebuscada como critério.** Alternativa longa pode estar correta ou conter uma única palavra errada. Marque o trecho decisivo e compare com a regra.
+8. **Na dúvida, registre o motivo.** Classifique o erro como comando, conceito, norma, cálculo, unidade, exceção ou distração. A plataforma deve entregar nova questão do mesmo fundamento, mas com outro contexto.
+
+### Aplicação contábil rápida
+
+Pergunte, nesta ordem: **qual norma? qual elemento? quando reconhecer? por quanto mensurar? qual efeito no resultado/PL? onde apresentar ou divulgar?** Esse roteiro reduz a chance de confundir reconhecimento com mensuração ou fato patrimonial com fluxo de caixa.
+
+Essa técnica deve ser treinada em provas oficiais e cadernos comentados da própria FGV, não aplicada como chute. A página oficial do TJPB disponibiliza provas e retificações; provas de Contabilidade de concursos anteriores da FGV são úteis para calibrar tempo e linguagem.
+
+## 10. Caderno de erros
 
 Para cada erro, registre: fundamento, motivo do erro, regra correta, questão análoga resolvida e data da próxima revisão. Refaça em D+1, D+7 e D+21. Só marque domínio após cinco tentativas recentes com pelo menos 80% de acerto e uma questão de transferência.
 
-## 10. Checklist final
+## 11. Checklist final
 
 - [ ] Dois simulados completos na última semana.
 - [ ] Pelo menos 18 estudos de caso escritos.

@@ -1,4 +1,4 @@
-# Sistema adaptativo inspirado no Kumon
+# Sistema adaptativo
 
 ## Regras implementadas
 

@@ -114,7 +114,53 @@ Regra prática: quanto maior o risco de distorção relevante, mais persuasiva d
 
 Use quatro movimentos: **diagnosticar o problema → citar o fundamento normativo → aplicar ao caso → concluir com encaminhamento técnico**. Treine situações integradas de PCASP/DCASP, LRF, auditoria, demonstrações e cálculos judiciais. Não escreva uma aula; responda exatamente aos comandos do enunciado.
 
-## 9. Leitura estratégica de questões FGV
+## 9. Base de estudo por fundamento
+
+Use esta sequência quando errar: leia o bloco do fundamento, explique a regra com suas palavras e só então responda à nova questão.
+
+### Contabilidade Geral — equação e demonstrações {#contabilidade-geral}
+
+O patrimônio é formado por ativo, passivo e patrimônio líquido. A relação básica é:
+
+`Ativo = Passivo + Patrimônio Líquido`.
+
+Antes do lançamento, responda: qual conta entra ou sai? O total do ativo muda? O fato afeta o resultado? Compra à vista de equipamento troca caixa por imobilizado; não cria despesa no momento da compra.
+
+**Erro comum:** confundir troca de contas com aumento ou redução do patrimônio líquido.
+
+### Contabilidade Pública — PCASP e variações patrimoniais {#contabilidade-publica}
+
+O PCASP organiza os registros contábeis do setor público. Separe três enfoques: patrimonial, orçamentário e controle. Variação qualitativa troca elementos sem alterar o patrimônio líquido. Variação quantitativa altera o patrimônio líquido.
+
+**Exemplo:** receber um crédito já registrado troca direito por caixa. É uma troca no ativo, sem nova receita patrimonial.
+
+**Erro comum:** tratar todo ingresso de dinheiro como receita ou toda despesa orçamentária como variação patrimonial.
+
+### AFO e LRF — planejamento, despesa e transparência {#afo-e-lrf}
+
+PPA define diretrizes de médio prazo. LDO estabelece metas e prioridades. LOA estima receitas e fixa despesas. Na despesa, memorize: empenho, liquidação e pagamento.
+
+RREO acompanha a execução orçamentária. RGF acompanha limites e condições fiscais. A LRF relaciona planejamento, transparência, controle e responsabilidade.
+
+**Erro comum:** trocar a função dos instrumentos ou inverter as etapas da despesa.
+
+### Auditoria — risco, materialidade e evidência {#auditoria-e-governanca}
+
+Risco de auditoria é emitir conclusão inadequada. A avaliação de risco orienta natureza, época e extensão dos procedimentos. Quanto maior o risco de distorção relevante, mais persuasiva deve ser a evidência.
+
+Materialidade indica quando uma distorção pode influenciar a decisão dos usuários. Evidência obtida diretamente pelo auditor tende a ser mais confiável que mera declaração.
+
+**Erro comum:** pensar que risco alto permite menos testes ou que materialidade é apenas um limite numérico fixo.
+
+### Roteiro de revisão após o erro
+
+1. Leia o bloco do fundamento indicado na correção.
+2. Escreva a regra em uma frase.
+3. Explique por que a alternativa escolhida estava errada.
+4. Responda à nova questão do mesmo fundamento.
+5. Registre a dúvida no caderno de erros.
+
+## 10. Leitura estratégica de questões FGV
 
 Não há alternativa “mais FGV” nem padrão confiável de letra. O que existe é uma cobrança que frequentemente exige atenção ao comando, às condições do caso e ao detalhe técnico que muda o resultado. Use este protocolo:
 
@@ -133,11 +179,11 @@ Pergunte, nesta ordem: **qual norma? qual elemento? quando reconhecer? por quant
 
 Essa técnica deve ser treinada em provas oficiais e cadernos comentados da própria FGV, não aplicada como chute. A página oficial do TJPB disponibiliza provas e retificações; provas de Contabilidade de concursos anteriores da FGV são úteis para calibrar tempo e linguagem.
 
-## 10. Caderno de erros
+## 11. Caderno de erros
 
 Para cada erro, registre: fundamento, motivo do erro, regra correta, questão análoga resolvida e data da próxima revisão. Refaça em D+1, D+7 e D+21. Só marque domínio após cinco tentativas recentes com pelo menos 80% de acerto e uma questão de transferência.
 
-## 11. Checklist final
+## 12. Checklist final
 
 - [ ] Dois simulados completos na última semana.
 - [ ] Pelo menos 18 estudos de caso escritos.

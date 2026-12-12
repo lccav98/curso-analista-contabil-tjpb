@@ -18,7 +18,9 @@ class AdaptiveCourseTests(unittest.TestCase):
     def test_starts_at_foundation_and_never_repeats_question(self):
         first = self.course.next_question(self.student, "balanco_patrimonial")
         self.assertIsNotNone(first)
-        self.course.answer(self.student, first.id, "B")
+        result = self.course.answer(self.student, first.id, "B")
+        self.assertIn("study_reference", result)
+        self.assertIn("/apostila#contabilidade-geral", result["study_reference"]["url"])
         second = self.course.next_question(self.student, "balanco_patrimonial")
         self.assertIsNotNone(second)
         self.assertNotEqual(first.id, second.id)
@@ -40,6 +42,17 @@ class AdaptiveCourseTests(unittest.TestCase):
     def test_exam_has_no_duplicate_questions(self):
         exam = self.course.generate_exam(self.student, 4)
         self.assertEqual(len(exam), len({q.id for q in exam}))
+
+    def test_exam_cycle_records_score_and_progress(self):
+        exam = self.course.create_exam(self.student, 4, "Simulado 01")
+        self.assertEqual(exam["total"], 4)
+        for item in exam["questions"]:
+            self.course.answer_exam_item(exam["id"], item["position"], "A")
+        result = self.course.finish_exam(exam["id"])
+        self.assertEqual(result["answered"], 4)
+        progress = self.course.progress(self.student)
+        self.assertEqual(progress[0]["title"], "Simulado 01")
+        self.assertEqual(progress[0]["status"], "concluída")
 
 
 if __name__ == "__main__":

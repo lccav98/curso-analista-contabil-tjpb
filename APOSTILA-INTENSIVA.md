@@ -193,3 +193,96 @@ Para cada erro, registre: fundamento, motivo do erro, regra correta, questão an
 - [ ] Chegada prevista antes de 12h30.
 
 Fontes: edital retificado do TJPB e acervo local `Concurso TJPB`; use a versão completa das aulas para sanar lacunas e os resumos para revisão.
+
+## 13. Livro-texto — explicações completas por fundamento
+
+Esta seção é a base conceitual da apostila. O resumo serve para revisão rápida; este capítulo serve para aprender ou reconstruir o raciocínio depois do erro.
+
+### 13.1 Contabilidade Geral
+
+#### Patrimônio e equação patrimonial
+
+Patrimônio é o conjunto de bens, direitos e obrigações de uma entidade. Bens são recursos controlados, como caixa, máquinas e veículos. Direitos são valores a receber, como clientes. Obrigações são dívidas presentes, como fornecedores e empréstimos.
+
+O ativo reúne recursos controlados capazes de gerar benefícios econômicos futuros. O passivo reúne obrigações presentes. O patrimônio líquido é a parcela residual depois da dedução do passivo. Por isso:
+
+`Ativo = Passivo + Patrimônio Líquido`
+
+Exemplo: se o ativo é R$ 900 mil e o passivo exigível é R$ 350 mil, o PL é R$ 550 mil. A FGV frequentemente muda os valores, mas preserva a operação: identifique primeiro a equação e só depois faça a conta.
+
+#### Fatos contábeis
+
+Não confunda troca patrimonial com receita ou despesa. A compra de equipamento à vista reduz caixa e aumenta imobilizado; o total do ativo permanece igual. O pagamento de fornecedor reduz caixa e passivo. O recebimento de cliente reduz contas a receber e aumenta caixa. Já o serviço prestado gera receita quando o fato ocorre, mesmo que o cliente pague depois.
+
+O roteiro é: identificar as contas afetadas; verificar a natureza dos saldos; perguntar se o total do ativo mudou; verificar se o PL foi alterado; distinguir reconhecimento, mensuração, apresentação e divulgação.
+
+#### Regime de competência e demonstrações
+
+No regime de competência, o fato é reconhecido quando ocorre, e não quando o dinheiro é recebido ou pago. O Balanço Patrimonial mostra a posição patrimonial em uma data. A DRE mostra o desempenho do período. A DFC apresenta fluxos operacionais, de investimento e de financiamento. A DMPL acompanha as mutações do patrimônio líquido.
+
+Exemplo: serviço prestado em dezembro por R$ 20 mil e recebido em janeiro gera receita em dezembro e entrada de caixa em janeiro. Se a alternativa disser que a receita só existe em janeiro porque o dinheiro entrou nessa data, ela confundiu competência com regime de caixa.
+
+#### Imobilizado, estoques e provisões
+
+O imobilizado é reconhecido quando há controle do recurso, expectativa de benefício econômico ou potencial de serviços e mensuração confiável. A depreciação distribui o valor depreciável pela vida útil; não representa pagamento no momento do reconhecimento. Máquina de R$ 120 mil, valor residual zero e vida útil de cinco anos: depreciação linear anual de R$ 24 mil.
+
+Estoques são mensurados pelo menor entre custo e valor realizável líquido. Na venda, reconhecem-se a receita e o custo da mercadoria vendida. Provisão exige obrigação presente decorrente de evento passado, saída provável de recursos e estimativa confiável. Se faltar requisito, avalie passivo contingente e divulgação, sem reconhecer automaticamente uma provisão.
+
+### 13.2 Contabilidade Pública
+
+#### Os quatro enfoques
+
+A contabilidade pública precisa informar patrimônio, execução orçamentária, fluxo financeiro e atos que possam gerar efeitos futuros. Assim, uma mesma operação pode ser lida por quatro enfoques:
+
+- **Patrimonial:** ativos, passivos e variações patrimoniais.
+- **Orçamentário:** previsão, empenho, liquidação, pagamento e execução.
+- **Financeiro:** ingressos e dispêndios de recursos.
+- **Controle:** atos potenciais e responsabilidades futuras.
+
+No PCASP, variação qualitativa troca elementos sem alterar o patrimônio líquido. Variação quantitativa aumentativa ou diminutiva altera o resultado patrimonial. Receber crédito tributário já registrado troca direito por caixa; não cria nova receita patrimonial. Reconhecer obrigação sem ativo correspondente tende a produzir variação diminutiva.
+
+#### Receita, despesa e restos a pagar
+
+Na receita, diferencie previsão, lançamento, arrecadação e recolhimento. Na despesa, a sequência é empenho, liquidação e pagamento. Empenho reserva a dotação; liquidação verifica o direito do credor e a entrega do objeto; pagamento entrega os recursos.
+
+Despesa empenhada e liquidada, mas não paga, é resto a pagar processado. Despesa empenhada sem liquidação é resto a pagar não processado. A palavra que decide é “liquidada”.
+
+#### Demonstrações aplicadas ao setor público
+
+O Balanço Orçamentário confronta previsão e execução de receitas e despesas. O Balanço Financeiro evidencia ingressos e dispêndios. O Balanço Patrimonial mostra ativos, passivos e saldo patrimonial. A DVP evidencia variações patrimoniais aumentativas e diminutivas. A questão pode trazer um mesmo caso e perguntar sobre demonstrações diferentes; responda conforme o objeto do comando.
+
+### 13.3 AFO e LRF
+
+O PPA organiza diretrizes, objetivos e metas de médio prazo. A LDO estabelece metas e prioridades e orienta a elaboração da LOA. A LOA estima receitas e fixa despesas. A FGV troca essas funções em distratores: procure se o enunciado fala em planejamento, orientação ou autorização anual.
+
+A LRF conecta planejamento, transparência, prevenção de riscos e correção de desvios. O RREO acompanha a execução orçamentária. O RGF evidencia limites e condições fiscais, como despesa com pessoal, dívida e operações de crédito. Ambos são instrumentos de transparência, mas não têm a mesma finalidade.
+
+Em questões com datas e valores, escreva a sequência em uma linha e associe cada etapa ao seu efeito. Não confunda disponibilidade financeira com autorização orçamentária, nem liquidação com pagamento.
+
+### 13.4 Auditoria e governança
+
+Risco de auditoria é o risco de o auditor emitir conclusão inadequada diante de distorção relevante. O risco inerente decorre da natureza da operação; o risco de controle decorre da possibilidade de os controles falharem; o risco de detecção decorre de os procedimentos não identificarem a distorção.
+
+A avaliação de risco define natureza, época e extensão dos procedimentos. Quanto maior o risco de distorção relevante, mais robusta deve ser a resposta e mais persuasiva a evidência. Materialidade é o nível em que uma informação omitida ou distorcida pode influenciar a decisão dos usuários; não é um percentual fixo para toda entidade.
+
+Confirmação externa, inspeção, observação, recálculo, reexecução e procedimentos analíticos respondem a objetivos diferentes. Declaração da administração pode ser útil, mas não substitui automaticamente evidência independente. Segregação de funções evita concentrar autorização, registro e custódia numa mesma pessoa.
+
+### 13.5 Conhecimentos gerais
+
+Em Português, leia o sentido e o comando antes de analisar a gramática. “Contudo” indica contraste; “porque”, causa; “embora”, concessão. Em reescrita, verifique se o sentido e a relação lógica foram preservados antes de conferir concordância, regência, crase e pontuação.
+
+Em lógica e matemática, traduza o texto antes de calcular. Juros simples: `J = C × i × n`. Juros compostos: `M = C(1+i)^n`. Em porcentagem, determine a base. Em proposições, negue a estrutura inteira. Em estatística, diferencie média, mediana, variância e desvio padrão.
+
+Em Informática, segurança envolve confidencialidade, integridade e disponibilidade. Menor privilégio concede somente os acessos necessários; backup favorece recuperação, mas não substitui autenticação. Na LGPD, finalidade, adequação, necessidade, segurança e prevenção limitam o tratamento de dados. Em Economia, identifique qual variável mudou e quais fatores permaneceram constantes.
+
+### 13.6 Como transformar o erro em aprendizagem
+
+1. Leia a explicação da questão e nomeie o fundamento.
+2. Estude o capítulo correspondente desta apostila.
+3. Escreva a regra com suas próprias palavras.
+4. Explique por que a alternativa escolhida estava errada.
+5. Resolva a próxima questão do mesmo fundamento, com redação e números diferentes.
+6. Registre a dúvida no caderno de erros e revise em D+1, D+7 e D+21.
+
+Domínio não é reconhecer a mesma resposta. É aplicar a regra em outro contexto, com valores diferentes e uma alternativa tecnicamente plausível.
+

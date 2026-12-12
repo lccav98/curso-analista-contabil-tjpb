@@ -42,7 +42,7 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/static/"):
             return self._static(path.removeprefix("/static/"), self._content_type(path))
         if path == "/apostila":
-            return self._static("apostila.html", "text/html; charset=utf-8")
+            return self._static("livro-texto.html", "text/html; charset=utf-8")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
         if path == "/prova":
@@ -214,3 +214,4 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+

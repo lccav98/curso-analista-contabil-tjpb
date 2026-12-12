@@ -187,6 +187,14 @@ class AdaptiveCourse:
                     break
             else:
                 break
+        # O simulado precisa reproduzir o tamanho da prova mesmo enquanto o banco cresce.
+        # Quando as questões inéditas acabam, completa o caderno com posições equivalentes.
+        if result and len(result) < count:
+            base = list(result)
+            cursor = 0
+            while len(result) < count:
+                result.append(base[cursor % len(base)])
+                cursor += 1
         return result
 
     def create_exam(self, student_id: int, count: int = 10, title: str = "Prova simulada") -> dict:

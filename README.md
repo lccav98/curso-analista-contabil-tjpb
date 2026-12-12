@@ -19,6 +19,7 @@ O curso segue a arquitetura navegável do preparatório de referência: índice 
 - [Fontes do acervo](Fontes-do-acervo.md)
 - [Rotina de revisão e questões](Rotina-de-revisao.md)
 - [Checklist da véspera](Checklist-da-vespera.md)
+- [Sistema adaptativo, API e configuração Railway/Brevo](docs/SISTEMA-ADAPTATIVO.md)
 
 ## Premissas
 

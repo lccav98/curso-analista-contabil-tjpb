@@ -1,0 +1,70 @@
+"""Interface HTTP mínima para execução no Railway."""
+from __future__ import annotations
+
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+from src.adaptive_course import AdaptiveCourse, load_questions
+
+
+COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _json(self, payload: dict, status: int = 200) -> None:
+        data = json.dumps(payload, ensure_ascii=False, default=str).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authorized(self) -> bool:
+        expected = os.environ.get("APP_API_KEY")
+        return not expected or self.headers.get("X-API-Key") == expected
+
+    def do_GET(self) -> None:
+        path = urlparse(self.path).path
+        if path == "/health":
+            return self._json({"status": "ok", "service": "curso-adaptativo-tjpb"})
+        if not self._authorized():
+            return self._json({"error": "unauthorized"}, 401)
+        if path == "/api/mastery":
+            query = parse_qs(urlparse(self.path).query)
+            return self._json(COURSE.mastery(int(query["student"][0]), query["skill"][0]))
+        if path == "/api/next":
+            query = parse_qs(urlparse(self.path).query)
+            q = COURSE.next_question(int(query["student"][0]), query["skill"][0])
+            return self._json({"question": q}, 200) if q else self._json({"question": None}, 404)
+        if path == "/":
+            body = b"<h1>Curso Adaptativo TJPB</h1><p>API ativa. Consulte /health.</p>"
+            self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(body))); self.end_headers(); self.wfile.write(body); return
+        self._json({"error": "not_found"}, 404)
+
+    def do_POST(self) -> None:
+        if not self._authorized():
+            return self._json({"error": "unauthorized"}, 401)
+        length = int(self.headers.get("Content-Length", "0"))
+        payload = json.loads(self.rfile.read(length) or b"{}")
+        try:
+            if self.path == "/api/student":
+                return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
+            if self.path == "/api/seed":
+                count = COURSE.import_questions(load_questions(payload.get("file", "data/questions.json")))
+                return self._json({"imported": count})
+            if self.path == "/api/answer":
+                return self._json(COURSE.answer(int(payload["student_id"]), payload["question_id"], payload["selected"]))
+            if self.path == "/api/email-preview":
+                questions = COURSE.generate_exam(int(payload["student_id"]), int(payload.get("count", 10)))
+                return self._json({"message": COURSE.send_exam_email(int(payload["student_id"]), questions, send=False)})
+        except (KeyError, ValueError, json.JSONDecodeError) as exc:
+            return self._json({"error": str(exc)}, 400)
+        self._json({"error": "not_found"}, 404)
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "8080"))
+    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()

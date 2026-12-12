@@ -286,3 +286,65 @@ Em Informática, segurança envolve confidencialidade, integridade e disponibili
 
 Domínio não é reconhecer a mesma resposta. É aplicar a regra em outro contexto, com valores diferentes e uma alternativa tecnicamente plausível.
 
+## 14. Glossário de siglas e termos técnicos
+
+Use o glossário para consulta rápida. O significado da sigla é o ponto de partida; em seguida, associe-a ao tipo de questão em que aparece.
+
+### Contabilidade Geral e Pública
+
+| Sigla/termo | Significado e aplicação |
+|---|---|
+| Ativo | Recurso controlado capaz de gerar benefício econômico ou potencial de serviço. |
+| Passivo | Obrigação presente decorrente de evento passado. |
+| PL | Patrimônio Líquido: valor residual dos ativos após deduzir os passivos. |
+| BP | Balanço Patrimonial: posição de ativos, passivos e PL em determinada data. |
+| DRE | Demonstração do Resultado do Exercício: receitas, custos, despesas e resultado. |
+| DFC | Demonstração dos Fluxos de Caixa: fluxos operacionais, de investimento e financiamento. |
+| DMPL | Demonstração das Mutações do Patrimônio Líquido. |
+| DVA | Demonstração do Valor Adicionado: riqueza criada e distribuída. |
+| PCASP | Plano de Contas Aplicado ao Setor Público. |
+| DCASP | Demonstrações Contábeis Aplicadas ao Setor Público. |
+| VPA / VPD | Variação Patrimonial Aumentativa / Diminutiva. |
+| Variação qualitativa | Troca de elementos patrimoniais sem alteração do PL. |
+| RCPG | Relatório Contábil de Propósito Geral. |
+| MCASP | Manual de Contabilidade Aplicada ao Setor Público. |
+| NBC TSP | Normas Brasileiras de Contabilidade aplicadas ao setor público. |
+
+### AFO, orçamento e responsabilidade fiscal
+
+| Sigla/termo | Significado e aplicação |
+|---|---|
+| AFO | Administração Financeira e Orçamentária. |
+| PPA | Plano Plurianual: diretrizes, objetivos e metas de médio prazo. |
+| LDO | Lei de Diretrizes Orçamentárias: metas, prioridades e orientação da LOA. |
+| LOA | Lei Orçamentária Anual: estima receitas e fixa despesas. |
+| LRF | Lei de Responsabilidade Fiscal: planejamento, transparência, limites e responsabilidade fiscal. |
+| RREO | Relatório Resumido da Execução Orçamentária: acompanha a execução do orçamento. |
+| RGF | Relatório de Gestão Fiscal: evidencia limites e condições fiscais. |
+| Empenho | Reserva da dotação para uma despesa. |
+| Liquidação | Verificação do direito do credor e do cumprimento do objeto. |
+| Pagamento | Entrega dos recursos após a liquidação. |
+| RAP | Restos a pagar: despesas empenhadas e não pagas no encerramento do exercício. |
+| RAP processado | Despesa empenhada e liquidada, mas não paga. |
+| RAP não processado | Despesa empenhada, mas ainda não liquidada. |
+
+### Auditoria, governança e tecnologia
+
+| Sigla/termo | Significado e aplicação |
+|---|---|
+| NBC TA | Normas Brasileiras de Contabilidade — Auditoria Independente. |
+| Risco inerente | Susceptibilidade de uma afirmação a distorção antes dos controles. |
+| Risco de controle | Possibilidade de o controle não prevenir ou detectar distorção relevante. |
+| Risco de detecção | Possibilidade de os procedimentos não detectarem uma distorção. |
+| Materialidade | Importância de uma omissão ou distorção para a decisão dos usuários. |
+| COSO | Modelo de referência para controles internos, riscos e governança. |
+| TI | Tecnologia da Informação. |
+| CIA | Confidencialidade, Integridade e Disponibilidade. |
+| LGPD | Lei Geral de Proteção de Dados Pessoais. |
+| Dado pessoal | Informação relacionada a pessoa natural identificada ou identificável. |
+| Phishing | Fraude com mensagens ou páginas falsas para obter dados ou induzir ações. |
+
+### Como memorizar
+
+Cubra a coluna de significado, explique cada sigla e crie um exemplo. Depois confira. Se errar, volte ao capítulo correspondente e resolva uma questão nova sobre o termo.
+

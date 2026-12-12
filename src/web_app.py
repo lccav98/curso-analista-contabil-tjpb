@@ -201,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
                 questions = COURSE.generate_exam(int(payload["student_id"]), int(payload.get("count", 10)))
                 return self._json({"message": COURSE.send_exam_email(int(payload["student_id"]), questions, send=False)})
             if path == "/api/exam":
-                return self._json(COURSE.create_exam(int(payload["student_id"]), int(payload.get("count", 10)), payload.get("title", "Prova simulada")), 201)
+                return self._json(COURSE.create_exam(int(payload["student_id"]), int(payload.get("count", 60)), payload.get("title", "Simulado completo")), 201)
             if path == "/api/exam/answer":
                 return self._json(COURSE.answer_exam_item(int(payload["exam_id"]), int(payload["position"]), payload["selected"]))
             if path == "/api/exam/finish":

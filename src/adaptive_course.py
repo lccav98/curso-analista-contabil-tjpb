@@ -303,7 +303,22 @@ def load_questions(path: str | Path) -> list[Question]:
             errors.append(f"{question.id}: enunciado e explicação são obrigatórios")
     if errors:
         raise ValueError("Banco de questões inválido:\n- " + "\n- ".join(errors))
-    return questions
+    # Embaralha somente a posição das alternativas, preservando o conteúdo
+    # correto. A sequência é fixa e equilibrada para não concentrar o gabarito
+    # em uma letra nem criar um padrão previsível durante a prova.
+    letters = list("ABCDE")
+    targets = (letters * ((len(questions) + 4) // 5))[:len(questions)]
+    random.Random("atlas-answer-balance-v1").shuffle(targets)
+    balanced = []
+    for question, target in zip(questions, targets):
+        correct_text = question.options[question.answer]
+        other_texts = [value for key, value in question.options.items() if key != question.answer]
+        ordered_texts = [correct_text, *other_texts]
+        keys = [target] + [key for key in letters if key != target]
+        options = dict(zip(keys, ordered_texts))
+        balanced.append(Question(question.id, question.skill, question.difficulty,
+                                 question.prompt, options, target, question.explanation, question.source))
+    return balanced
 
 
 def main() -> None:

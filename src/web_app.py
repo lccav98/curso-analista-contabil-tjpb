@@ -190,7 +190,7 @@ class Handler(BaseHTTPRequestHandler):
         questions = (questions * ((60 + len(questions) - 1) // len(questions)))[:60]
         question_html = []
         for number, question in enumerate(questions, 1):
-            options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in question.options.items())
+            options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in sorted(question.options.items()))
             question_html.append(f"<article class='question'><h3>{number}. {html.escape(question.prompt)}</h3><ul>{options}</ul></article>")
         body = """<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Prova impressa — Atlas Contábil</title><style>
         body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}

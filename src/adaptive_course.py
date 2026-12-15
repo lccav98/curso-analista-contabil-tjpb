@@ -260,7 +260,7 @@ class AdaptiveCourse:
         body = [f"Olá, {student['name']}!", "\nSua prova adaptativa está pronta.\n"]
         for i, q in enumerate(questions, 1):
             body.append(f"{i}. [{q.skill}] {q.prompt}")
-            body.extend(f"   {key}) {value}" for key, value in q.options.items())
+            body.extend(f"   {key}) {value}" for key, value in sorted(q.options.items()))
         msg.set_content("\n".join(body))
         status = "preview"
         if send:

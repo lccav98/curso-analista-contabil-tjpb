@@ -348,3 +348,100 @@ Use o glossário para consulta rápida. O significado da sigla é o ponto de par
 
 Cubra a coluna de significado, explique cada sigla e crie um exemplo. Depois confira. Se errar, volte ao capítulo correspondente e resolva uma questão nova sobre o termo.
 
+## 15. Caderno de resoluções comentadas
+
+As questões abaixo são autorais. Elas treinam o raciocínio aplicado: comando, dados, regra, cálculo e análise dos distratores.
+
+### Questão 1 — Estoques e tributos
+
+Uma entidade comprou 100 unidades por R$ 50 cada. Pagou frete de R$ 400, tributo recuperável de R$ 500 e tributo não recuperável de R$ 600. Recebeu desconto comercial de R$ 300 e vendeu 20 unidades. O estoque remanescente vale:
+
+A) R$ 4.000  
+B) R$ 4.280  
+C) R$ 4.560  
+D) R$ 5.060  
+E) R$ 5.100
+
+**Gabarito: C — R$ 4.560.**
+
+Preço bruto: 100 × 50 = R$ 5.000. Retire o desconto: 5.000 − 300 = R$ 4.700. O tributo recuperável não integra o custo. Some tributo não recuperável e frete: 4.700 + 600 + 400 = R$ 5.700. O custo unitário é 57. Como restaram 80 unidades, o estoque é 80 × 57 = **R$ 4.560**.
+
+**Erro típico:** adicionar tributo recuperável ou subtrair o frete. A palavra decisiva é “recuperável”.
+
+### Questão 2 — Restos a pagar
+
+Um órgão empenhou R$ 120.000 em manutenção. Até 31 de dezembro, R$ 100.000 foram prestados e atestados; R$ 20.000 não foram executados; nada foi pago. A classificação correta é:
+
+A) R$ 120 mil processados.  
+B) R$ 100 mil processados e R$ 20 mil não processados.  
+C) R$ 100 mil não processados e R$ 20 mil processados.  
+D) Nada pode ser inscrito.  
+E) Tudo foi pago.
+
+**Gabarito: B.**
+
+Os R$ 100 mil foram entregues e atestados: houve liquidação; como não foram pagos, são restos a pagar processados. Os R$ 20 mil foram apenas empenhados: são restos a pagar não processados. O divisor é a liquidação.
+
+**Erro típico:** considerar toda despesa empenhada e não paga como processada.
+
+### Questão 3 — Crédito adicional
+
+A LOA possui dotação de R$ 100.000 para determinada despesa, mas a execução estimada chega a R$ 130.000. Existe dotação específica, porém insuficiente. O crédito adequado é:
+
+A) extraordinário; B) especial; C) suplementar; D) extraordinário por excesso; E) especial sempre.
+
+**Gabarito: C — suplementar.**
+
+O crédito suplementar reforça dotação existente. O especial atende despesa sem dotação específica. O extraordinário exige despesa urgente e imprevisível. O valor maior que o inicialmente previsto não transforma a despesa em extraordinária.
+
+**Erro típico:** confundir dotação insuficiente com ausência de dotação.
+
+### Questão 4 — Risco de auditoria
+
+Estoques possuem alta obsolescência e são avaliados por estimativas complexas. O risco elevado decorre principalmente:
+
+A) do risco de detecção; B) do risco inerente; C) do risco de controle necessariamente; D) da materialidade; E) da independência.
+
+**Gabarito: B — risco inerente.**
+
+Risco inerente é a susceptibilidade da afirmação a distorção antes de considerar os controles. Complexidade, julgamento e obsolescência são características da própria operação. O risco de controle só pode ser avaliado depois da análise dos controles. O risco de detecção depende dos procedimentos do auditor.
+
+**Erro típico:** usar “risco de controle” para qualquer problema. A questão separa a natureza da operação da falha do controle.
+
+### Questão 5 — Negação lógica
+
+A proposição “Se a prestação foi enviada, então o protocolo foi registrado” é negada por:
+
+A) prestação não enviada e protocolo não registrado; B) prestação enviada e protocolo não registrado; C) prestação não enviada ou protocolo registrado; D) contrapositiva; E) prestação enviada ou protocolo não registrado.
+
+**Gabarito: B.**
+
+A condicional “se p, então q” é falsa somente quando p é verdadeira e q é falsa. Sua negação é **p e não q**. A contrapositiva é equivalente à condicional, não sua negação.
+
+**Erro típico:** negar as duas partes. Não é “não p e não q”.
+
+### Questão 6 — LGPD
+
+Um tribunal decide quais dados serão coletados e para qual finalidade. Uma empresa apenas processa os dados conforme instruções. Os papéis são:
+
+A) tribunal operador e empresa controladora; B) ambos titulares; C) tribunal controlador e empresa operadora; D) empresa encarregada e tribunal titular; E) ambos controladores.
+
+**Gabarito: C.**
+
+Controlador decide finalidades e meios do tratamento. Operador realiza o tratamento em nome do controlador. O tribunal decide; a empresa executa. Execução técnica não transforma automaticamente a empresa em controladora.
+
+**Erro típico:** confundir quem executa o tratamento com quem decide sua finalidade.
+
+### Método de correção
+
+Depois de cada erro, responda:
+
+1. Qual palavra do comando decidiu a questão?
+2. Qual dado ou condição não foi considerado?
+3. Qual regra elimina a alternativa escolhida?
+4. Por que cada distrator está errado?
+5. Qual seção da apostila devo revisar?
+6. Consigo resolver uma questão nova sem repetir a letra do gabarito?
+
+O objetivo da resolução não é decorar a alternativa. É reconhecer o mesmo fundamento em outro contexto, com outros valores e outra redação.
+

@@ -83,6 +83,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("livro-texto.html", "text/html; charset=utf-8")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
+        if path == "/revisao":
+            return self._static("review.html", "text/html; charset=utf-8")
         if path == "/prova":
             return self._print_page()
         if not self._authorized():

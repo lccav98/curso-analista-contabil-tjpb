@@ -44,3 +44,12 @@ SMTP_FROM=<remetente verificado no Brevo>
 ```
 
 O endpoint `/health` não exige chave. Os demais endpoints exigem o cabeçalho `X-API-Key` quando `APP_API_KEY` estiver definido. O envio real ocorre somente no comando CLI com `--send`; a API oferece prévia em `/api/email-preview`.
+
+## Piloto de revisão guiada (Balanço Patrimonial)
+
+Depois do simulado, abra **Revisar meus erros** (em Receber e devolver → Receba a avaliação, ou diretamente em `/revisao`). O diagnóstico de três fundamentos é independente: não lê o scan nem altera a nota, o gabarito ou o histórico oficial.
+
+- O candidato marca a resposta e a confiança; pode registrar uma justificativa curta. A confiança é usada para encaminhar erros e acertos inseguros à revisão.
+- A revisão apresenta uma pista contábil, pede uma previsão e só então revela a explicação. Depois de sete dias contados do diagnóstico, libera um caso novo sobre o mesmo fundamento, sem dica.
+- O navegador guarda o progresso localmente. Não há sincronização, lembrete automático ou envio de justificativas. O próprio candidato pode apagar o progresso.
+- Para avaliar o piloto, compare a proporção de acertos em casos inéditos em D+7 entre candidatos com a revisão guiada e candidatos com a revisão usual, para os mesmos fundamentos e com critérios iguais. Registre também quantos voltaram em D+7; as taxas de diagnóstico e D+7 da tela cobrem conjuntos diferentes e não demonstram, sozinhas, ganho de aprendizado.

@@ -1,0 +1,17 @@
+.review-header { gap: 1rem; padding-inline: 1rem; }
+.review-header > a:last-child { color: var(--green); }
+.review { max-width: 50rem; margin: 1rem auto 3rem; padding: 0 1rem; line-height: 1.55; }
+.review h1 { font: 600 clamp(2.1rem, 7vw, 3.6rem)/1.06 var(--display); margin: 0 0 1rem; }
+.review h2 { margin: 0 0 .75rem; font-size: 1.35rem; }
+.review h3 { font-size: 1.1rem; }
+.review article { background: var(--white); border: 1px solid var(--line); margin: 1rem 0; padding: clamp(1rem, 4vw, 2rem); }
+.review legend { font-weight: 700; }
+.review fieldset { min-inline-size: 0; padding: .25rem 0; margin: 1rem 0; border: 0; }
+.review label { display: block; padding: .35rem 0; overflow-wrap: anywhere; }
+.review textarea { display: block; width: 100%; margin: .4rem 0 .75rem; font: inherit; padding: .5rem; }
+.review input { margin-inline: 0 .45rem; accent-color: var(--green); }
+.review button { width: fit-content; max-width: 100%; border: 1px solid var(--green); background: var(--green); color: white; padding: .65rem .9rem; font: inherit; cursor: pointer; }
+.review button.review-secondary { color: var(--green); background: transparent; }
+.review :focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+#review-summary { font-weight: 700; }
+#review-status:empty { display: none; }

@@ -248,7 +248,8 @@
         reviews[item.id] = recordDelayed(item, reviews[item.id], selected, Date.now());
       }
       save();
-      render(item.id);
+      updateSummary();
+      renderCard(section, item, true);
     });
   }
 
@@ -291,12 +292,12 @@
       reviews[item.id] = recordBlock(item, review, answers, Date.now());
       activeBlocks.delete(item.id);
       save();
-      render(item.id);
+      updateSummary();
+      renderCard(card, item, true);
     });
   }
 
-  function render(focusId) {
-    root.replaceChildren();
+  function updateSummary() {
     const entries = Object.values(reviews);
     const reviewed = entries.filter(e => e.needsReview);
     const delayed = reviewed.filter(e => Number.isInteger(e.delayed));
@@ -305,7 +306,12 @@
       ' acertos. Fundamentos para revisar: ' + (reviewed.length - delayed.length) + '.';
     status.textContent = storageFailed ? 'Não foi possível salvar neste navegador. Use a sessão atual, mas o progresso pode sumir ao fechar a página.' : '';
     reset.hidden = !entries.length;
-    for (const item of items) renderCard(add(root, 'article'), item, focusId === item.id);
+  }
+
+  function render() {
+    updateSummary();
+    root.replaceChildren();
+    for (const item of items) renderCard(add(root, 'article'), item, false);
   }
 
   function renderCard(card, item, focus) {

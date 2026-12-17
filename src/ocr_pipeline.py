@@ -58,6 +58,69 @@ def _tesseract(data: bytes) -> str:
     return proc.stdout.decode("utf-8", errors="replace")
 
 
+def _tesseract_tsv(data: bytes) -> str:
+    proc = subprocess.run(["tesseract", "stdin", "stdout", "-l", "por", "tsv"], input=data,
+                          capture_output=True, timeout=120, check=False)
+    return proc.stdout.decode("utf-8", errors="replace")
+
+
+def _mark_score(data: bytes, left: int, top: int, width: int, height: int) -> float:
+    """Mede tinta ao redor da letra, onde normalmente aparece um círculo manual."""
+    try:
+        from PIL import Image
+        image = Image.open(io.BytesIO(data)).convert("L")
+        margin = max(5, round(min(width, height) * 0.45))
+        x0, y0 = max(0, left - margin), max(0, top - margin)
+        x1, y1 = min(image.width, left + width + margin), min(image.height, top + height + margin)
+        outer = image.crop((x0, y0, x1, y1))
+        inner = image.crop((max(0, left - 2), max(0, top - 2),
+                            min(image.width, left + width + 2), min(image.height, top + height + 2)))
+        outer_dark = sum(pixel < 150 for pixel in outer.getdata())
+        inner_dark = sum(pixel < 150 for pixel in inner.getdata())
+        ring_area = max(1, outer.width * outer.height - inner.width * inner.height)
+        return (outer_dark - inner_dark) / ring_area
+    except Exception:
+        return 0.0
+
+
+def _omr_answers(data: bytes, tsv: str, threshold: float = 0.12, margin: float = 0.025) -> tuple[dict[str, str], list[str]]:
+    """Reconhece apenas uma alternativa claramente marcada por questão."""
+    import csv
+    from io import StringIO
+
+    candidates: dict[str, list[tuple[str, float]]] = {}
+    current_question = ""
+    rows = csv.DictReader(StringIO(tsv), delimiter="\t")
+    for row in rows:
+        word = (row.get("text") or "").strip().upper()
+        if not word:
+            continue
+        number = re.match(r"^(\d{1,3})[.)]?$", word)
+        if number:
+            current_question = number.group(1).zfill(2)
+            continue
+        option = re.match(r"^([ABCDE])[.)]?$", word)
+        if not option or not current_question:
+            continue
+        try:
+            score = _mark_score(data, int(row["left"]), int(row["top"]), int(row["width"]), int(row["height"]))
+        except (KeyError, ValueError):
+            continue
+        candidates.setdefault(current_question, []).append((option.group(1), score))
+
+    answers: dict[str, str] = {}
+    ambiguous: list[str] = []
+    for question, options in candidates.items():
+        options.sort(key=lambda item: item[1], reverse=True)
+        best = options[0]
+        second = options[1][1] if len(options) > 1 else 0.0
+        if best[1] >= threshold and best[1] - second >= margin:
+            answers[question] = best[0]
+        elif best[1] >= threshold:
+            ambiguous.append(question)
+    return answers, ambiguous
+
+
 def _parse_answers(text: str) -> dict[str, str]:
     answers: dict[str, str] = {}
     for match in re.finditer(r"(?:\[?QUEST(?:ÃO|AO)?\s*:?\s*(\d{1,3})\]?\s*[:=-]?\s*)([ABCDE])\b", text, re.I):
@@ -102,9 +165,18 @@ def process_scan(data: bytes, filename: str, expected_protocol: str = "") -> dic
                 "confidence": 1.0, "review_required": False,
                 "service_error": service_error}
 
+    omr_answers: dict[str, str] = {}
+    ambiguous_answers: list[str] = []
     try:
         pages = _pdf_pages(data) if _is_pdf(data, filename) else [data]
-        text = "\n".join(_tesseract(page) for page in pages)
+        texts = []
+        for page in pages:
+            texts.append(_tesseract(page))
+            page_tsv = _tesseract_tsv(page)
+            page_answers, page_ambiguous = _omr_answers(page, page_tsv)
+            omr_answers.update(page_answers)
+            ambiguous_answers.extend(page_ambiguous)
+        text = "\n".join(texts)
     except (OSError, subprocess.SubprocessError) as exc:
         text = ""
         service_error = service_error or str(exc)
@@ -112,11 +184,13 @@ def process_scan(data: bytes, filename: str, expected_protocol: str = "") -> dic
         text = ""
         service_error = service_error or str(exc)
     answers = _parse_answers(text)
+    answers.update(omr_answers)
     protocol = _protocol(text, expected_protocol)
     confidence = 0.35 if answers else 0.0
     source = "tesseract_fallback_pdf" if _is_pdf(data, filename) else "tesseract_fallback"
     return {"status": "review_required", "source": source, "protocol": protocol,
             "answers": answers, "raw_text": text, "confidence": confidence,
+            "ambiguous_answers": sorted(set(ambiguous_answers)),
             "review_required": True, "service_error": service_error,
             "message": "Leitura preliminar concluída; confirme itens sem marcação ou com baixa confiança."}
 

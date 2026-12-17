@@ -8,6 +8,7 @@ import hmac
 import re
 import tempfile
 import time
+import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -83,8 +84,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("livro-texto.html", "text/html; charset=utf-8")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
-        if path == "/revisao":
-            return self._static("review.html", "text/html; charset=utf-8")
         if path == "/prova":
             return self._print_page()
         if not self._authorized():
@@ -189,14 +188,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def _print_page(self) -> None:
         questions = load_questions(APP_DIR / "data" / "questions.json")
-        questions = (questions * ((60 + len(questions) - 1) // len(questions)))[:60]
+        if len(questions) < 60:
+            raise ValueError("Banco insuficiente para gerar a prova completa")
+        questions = questions[:60]
+        protocol = "ATLAS-TJPB-" + uuid.uuid4().hex[:12].upper()
         question_html = []
         for number, question in enumerate(questions, 1):
             options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in question.options.items())
             question_html.append(f"<article class='question'><h3>{number}. {html.escape(question.prompt)}</h3><ul>{options}</ul></article>")
         body = """<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Prova impressa — Atlas Contábil</title><style>
         body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}.answer-grid span{border:1px solid #111;padding:12px;text-align:center}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}
-        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: ATLAS-TJPB-________________</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐ &nbsp; E ☐</span>" for i in range(1, len(questions) + 1)) + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
+        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: __PROTOCOL__</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + "".join(f"<span>{i:02d} &nbsp; A ☐ &nbsp; B ☐ &nbsp; C ☐ &nbsp; D ☐ &nbsp; E ☐</span>" for i in range(1, len(questions) + 1)) + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
+        body = body.replace("__PROTOCOL__", protocol)
         data = body.encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self._security_headers()
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
@@ -221,14 +224,19 @@ class Handler(BaseHTTPRequestHandler):
         raise ValueError("Envie o arquivo no campo scan")
 
     def do_POST(self) -> None:
-        if not self._authorized():
+        path = urlparse(self.path).path
+        # O upload é iniciado pelo navegador público. Ele permanece protegido
+        # por limite de tamanho, rate limit e validação do pipeline; as demais
+        # operações continuam exigindo a chave da API.
+        if path != "/api/ocr" and not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if self._rate_limited():
             return self._json({"error": "too_many_requests"}, 429)
         try:
-            path = urlparse(self.path).path
             if path == "/api/ocr":
                 length = self._request_size()
+                if length == 0:
+                    raise ValueError("Envie um arquivo de prova")
                 filename, scan = self._scan_upload(self.rfile.read(length))
                 result = process_scan(scan, filename, self.headers.get("X-OCR-Protocol", ""))
                 return self._json(result)

@@ -76,15 +76,21 @@ def _mark_score(data: bytes, left: int, top: int, width: int, height: int) -> fl
         outer = image.crop((x0, y0, x1, y1))
         inner = image.crop((max(0, left - 2), max(0, top - 2),
                             min(image.width, left + width + 2), min(image.height, top + height + 2)))
-        outer_dark = sum(pixel < 150 for pixel in outer.getdata())
-        inner_dark = sum(pixel < 150 for pixel in inner.getdata())
+        outer_dark = sum(pixel < 200 for pixel in outer.getdata())
+        inner_dark = sum(pixel < 200 for pixel in inner.getdata())
         ring_area = max(1, outer.width * outer.height - inner.width * inner.height)
         return (outer_dark - inner_dark) / ring_area
     except Exception:
         return 0.0
 
 
-def _omr_answers(data: bytes, tsv: str, threshold: float = 0.04, margin: float = 0.018) -> tuple[dict[str, str], list[str]]:
+def _option_token(word: str) -> str:
+    token = word.strip().upper().lstrip("([{<")
+    match = re.match(r"^([ABCDE])([\).\]:,;]*(?:\d)?)?$", token)
+    return match.group(1) if match else ""
+
+
+def _omr_answers(data: bytes, tsv: str, threshold: float = 0.015, margin: float = 0.012) -> tuple[dict[str, str], list[str]]:
     """Reconhece apenas uma alternativa claramente marcada por questão."""
     import csv
     from io import StringIO
@@ -97,17 +103,21 @@ def _omr_answers(data: bytes, tsv: str, threshold: float = 0.04, margin: float =
         if not word:
             continue
         number = re.match(r"^(\d{1,3})(?:[.)\]:-]*)?$", word)
-        if number:
+        try:
+            word_number = int(row.get("word_num") or "99")
+        except ValueError:
+            word_number = 99
+        if number and word_number <= 2:
             current_question = number.group(1).zfill(2)
             continue
-        option = re.match(r"^([ABCDE])(?:[.)\]:,;]*)?$", word)
+        option = _option_token(word)
         if not option or not current_question:
             continue
         try:
             score = _mark_score(data, int(row["left"]), int(row["top"]), int(row["width"]), int(row["height"]))
         except (KeyError, ValueError):
             continue
-        candidates.setdefault(current_question, []).append((option.group(1), score))
+        candidates.setdefault(current_question, []).append((option, score))
 
     answers: dict[str, str] = {}
     ambiguous: list[str] = []

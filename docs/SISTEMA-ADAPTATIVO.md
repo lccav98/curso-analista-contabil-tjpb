@@ -51,3 +51,5 @@ O fluxo `/api/ocr` é a exceção pública necessária para o formulário do nav
 
 PDFs escaneados são convertidos em imagens pelo `pdftoppm` e só então enviados ao Tesseract. O Dockerfile instala `poppler-utils` e o resultado informa quando a leitura exige revisão humana. A prova impressa recebe um protocolo `ATLAS-TJPB-...` próprio, usado para rastrear o envio.
 
+Quando o Tesseract consegue localizar as alternativas, o pipeline mede a tinta ao redor de cada letra para identificar círculos ou marcações. Só são aceitas marcas com diferença clara em relação às demais; itens fracos ou com duas marcas aparecem em `ambiguous_answers` e não devem receber nota automática.
+

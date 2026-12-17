@@ -12,6 +12,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 import urllib.request
 from pathlib import Path
 from typing import Any
@@ -83,7 +84,7 @@ def _mark_score(data: bytes, left: int, top: int, width: int, height: int) -> fl
         return 0.0
 
 
-def _omr_answers(data: bytes, tsv: str, threshold: float = 0.12, margin: float = 0.025) -> tuple[dict[str, str], list[str]]:
+def _omr_answers(data: bytes, tsv: str, threshold: float = 0.04, margin: float = 0.018) -> tuple[dict[str, str], list[str]]:
     """Reconhece apenas uma alternativa claramente marcada por questão."""
     import csv
     from io import StringIO
@@ -95,11 +96,11 @@ def _omr_answers(data: bytes, tsv: str, threshold: float = 0.12, margin: float =
         word = (row.get("text") or "").strip().upper()
         if not word:
             continue
-        number = re.match(r"^(\d{1,3})[.)]?$", word)
+        number = re.match(r"^(\d{1,3})(?:[.)\]:-]*)?$", word)
         if number:
             current_question = number.group(1).zfill(2)
             continue
-        option = re.match(r"^([ABCDE])[.)]?$", word)
+        option = re.match(r"^([ABCDE])(?:[.)\]:,;]*)?$", word)
         if not option or not current_question:
             continue
         try:
@@ -114,9 +115,11 @@ def _omr_answers(data: bytes, tsv: str, threshold: float = 0.12, margin: float =
         options.sort(key=lambda item: item[1], reverse=True)
         best = options[0]
         second = options[1][1] if len(options) > 1 else 0.0
-        if best[1] >= threshold and best[1] - second >= margin:
+        baseline = sorted(score for _, score in options)[len(options) // 2]
+        is_outlier = best[1] >= threshold and best[1] >= baseline + margin
+        if is_outlier and best[1] - second >= margin:
             answers[question] = best[0]
-        elif best[1] >= threshold:
+        elif best[1] >= threshold and best[1] - second < margin:
             ambiguous.append(question)
     return answers, ambiguous
 
@@ -149,6 +152,7 @@ def _specialized_service(data: bytes, filename: str, protocol: str) -> dict[str,
 def process_scan(data: bytes, filename: str, expected_protocol: str = "") -> dict[str, Any]:
     if not data:
         raise ValueError("Arquivo de scan vazio")
+    started = time.perf_counter()
     service_error = None
     try:
         remote = _specialized_service(data, filename, expected_protocol)
@@ -163,19 +167,28 @@ def process_scan(data: bytes, filename: str, expected_protocol: str = "") -> dic
         return {"status": "recognized", "source": "embedded_protocol", "protocol": protocol,
                 "answers": _parse_answers(embedded), "raw_text": embedded,
                 "confidence": 1.0, "review_required": False,
-                "service_error": service_error}
+                "service_error": service_error,
+                "timings_ms": {"total": round((time.perf_counter() - started) * 1000, 1)}}
 
     omr_answers: dict[str, str] = {}
     ambiguous_answers: list[str] = []
+    rasterization_ms = ocr_ms = omr_ms = 0.0
+    raster_started = time.perf_counter()
     try:
         pages = _pdf_pages(data) if _is_pdf(data, filename) else [data]
+        rasterization_ms = round((time.perf_counter() - raster_started) * 1000, 1)
         texts = []
+        ocr_started = time.perf_counter()
         for page in pages:
             texts.append(_tesseract(page))
+        ocr_ms = round((time.perf_counter() - ocr_started) * 1000, 1)
+        omr_started = time.perf_counter()
+        for page in pages:
             page_tsv = _tesseract_tsv(page)
             page_answers, page_ambiguous = _omr_answers(page, page_tsv)
             omr_answers.update(page_answers)
             ambiguous_answers.extend(page_ambiguous)
+        omr_ms = round((time.perf_counter() - omr_started) * 1000, 1)
         text = "\n".join(texts)
     except (OSError, subprocess.SubprocessError) as exc:
         text = ""
@@ -188,9 +201,14 @@ def process_scan(data: bytes, filename: str, expected_protocol: str = "") -> dic
     protocol = _protocol(text, expected_protocol)
     confidence = 0.35 if answers else 0.0
     source = "tesseract_fallback_pdf" if _is_pdf(data, filename) else "tesseract_fallback"
+    message = "Leitura preliminar concluída; confirme itens sem marcação ou com baixa confiança."
+    if not answers and not ambiguous_answers:
+        message = "Não foi possível localizar marcações. Envie a folha inteira, sem cortes, em PDF ou imagem nítida."
     return {"status": "review_required", "source": source, "protocol": protocol,
             "answers": answers, "raw_text": text, "confidence": confidence,
             "ambiguous_answers": sorted(set(ambiguous_answers)),
             "review_required": True, "service_error": service_error,
-            "message": "Leitura preliminar concluída; confirme itens sem marcação ou com baixa confiança."}
+            "timings_ms": {"rasterization": rasterization_ms, "ocr": ocr_ms, "omr": omr_ms,
+                           "total": round((time.perf_counter() - started) * 1000, 1)},
+            "message": message}
 

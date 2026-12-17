@@ -19,6 +19,7 @@ from urllib.parse import parse_qs, urlparse
 
 from src.adaptive_course import AdaptiveCourse, load_questions
 from src.ocr_pipeline import process_scan
+from src.exam_bank import make_exam, next_series, replay_exam
 
 
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
@@ -106,6 +107,8 @@ def preview(payload):
     questions = editions.get(payload.get("version"), [])
     if payload.get("version") == "v2":
         _, questions = printed_exam(editions["original"], payload.get("protocol") or "")
+    elif payload.get("version") == "v3":
+        _, questions = replay_exam(payload.get("protocol") or "")
     marks = payload.get("marks")
     if len(questions) != 60 or not isinstance(marks, str) or not re.fullmatch("[A-E-]{60}", marks):
         raise ValueError("Confira o modelo e informe as 60 respostas, inclusive as em branco.")
@@ -281,7 +284,9 @@ class Handler(BaseHTTPRequestHandler):
         return "\n".join(output)
 
     def _print_page(self) -> None:
-        protocol, questions = printed_exam(_editions()["original"])
+        match = re.search(r"(?:^|;\s*)atlas_series=([A-F0-9:]+)(?:;|$)", self.headers.get("Cookie", ""))
+        seed, number, next_cookie = next_series(match[1] if match else "")
+        protocol, questions = make_exam(seed, number)
         question_html = []
         for number, question in enumerate(questions, 1):
             options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in sorted(question.options.items()))
@@ -298,9 +303,11 @@ class Handler(BaseHTTPRequestHandler):
         body = body.replace("<h2>Folha de respostas</h2>",
                             f"<h2>Folha de respostas</h2><p>Protocolo: {protocol}</p>")
         body = body.replace("O gabarito não aparece nesta impressão.",
-                            "Guarde o protocolo V2. Ele identifica a ordem das questões e das alternativas.")
+                            "Guarde o protocolo V3. Ele identifica a ordem das questões e das alternativas.")
         data = body.encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self._security_headers()
+        secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" else ""
+        self.send_header("Set-Cookie", f"atlas_series={next_cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{secure}")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
 
     def _scan_upload(self, body: bytes) -> tuple[str, bytes]:
@@ -355,9 +362,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
             if path == "/api/seed":
                 source = payload.get("file", "data/questions.json")
-                if source != "data/questions.json":
-                    raise ValueError("O endpoint de seed aceita apenas o banco oficial")
-                count = COURSE.import_questions(load_questions(APP_DIR / source))
+                if source == "data/questions_v3.json":
+                    from src.exam_bank import load_bank
+                    questions = load_bank()
+                elif source == "data/questions.json":
+                    questions = load_questions(APP_DIR / source)
+                else:
+                    raise ValueError("Banco de questões não autorizado")
+                count = COURSE.import_questions(questions)
                 return self._json({"imported": count})
             if path == "/api/answer":
                 return self._json(COURSE.answer(int(payload["student_id"]), payload["question_id"], payload["selected"]))

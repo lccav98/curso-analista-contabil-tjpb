@@ -82,9 +82,9 @@ function showReview(result){
   reviewPanel.hidden=false;
   reviewPanel.innerHTML=`
     <h3>Confira seu caderno</h3>
-    <p>Se o protocolo começa com ATLAS-TJPB-V2, digite-o abaixo. Só para provas antigas, compare a alternativa A das questões 1 e 59.</p>
-    <label>Versão impressa <select required><option value="v2">Prova com protocolo V2</option></select></label>
-    <label class="protocol-field">Protocolo <input type="text" maxlength="40" required placeholder="ATLAS-TJPB-V2-…" autocomplete="off" style="padding:10px;max-width:100%;font-size:16px"></label>
+    <p>Digite o protocolo V3 ou V2 impresso na prova. Só para provas antigas, compare a alternativa A das questões 1 e 59.</p>
+    <label>Versão impressa <select required><option value="v3">Prova com protocolo V3</option><option value="v2">Prova com protocolo V2</option></select></label>
+    <label class="protocol-field">Protocolo <input type="text" maxlength="40" required placeholder="ATLAS-TJPB-V3-…" autocomplete="off" style="padding:10px;max-width:100%;font-size:16px"></label>
     <p class="page-guide"></p>
     <p>Confira todas as letras. Escolha “Branco” apenas se deixou a questão sem resposta.</p>
     <div class="review-grid"></div>
@@ -93,7 +93,8 @@ function showReview(result){
     <div role="status"></div><div class="review-errors"></div>`;
   const version=reviewPanel.querySelector('select');
   const protocol=reviewPanel.querySelector('[type=text]');
-  if(result.protocol?.startsWith('ATLAS-TJPB-V2-'))protocol.value=result.protocol;
+  if(result.protocol?.startsWith('ATLAS-TJPB-V2-')){version.value='v2';protocol.value=result.protocol;}
+  if(result.protocol?.startsWith('ATLAS-TJPB-V3-')){version.value='v3';protocol.value=result.protocol;}
   for(const [id,label] of Object.entries(versions))version.add(new Option('Antiga · '+label,id));
   let first=1;
   if(result.source==='booklet'){
@@ -123,13 +124,13 @@ function showReview(result){
     return select;
   });
   reviewPanel.oninput=event=>{
-    protocol.parentElement.hidden=version.value!=='v2';
+    protocol.parentElement.hidden=!['v2','v3'].includes(version.value);
     if(event.target!==confirm)confirm.checked=false;
     errors.replaceChildren();
     output.textContent='';
   };
   button.onclick=async()=>{
-    const pending=[version,...(version.value==='v2'?[protocol]:[]),...fields].find(field=>!field.value);
+    const pending=[version,...(['v2','v3'].includes(version.value)?[protocol]:[]),...fields].find(field=>!field.value);
     if(pending){pending.reportValidity();return;}
     if(!confirm.checked){output.textContent='Confirme a conferência antes de calcular.';return;}
     const controls=[version,protocol,...fields,button,confirm];

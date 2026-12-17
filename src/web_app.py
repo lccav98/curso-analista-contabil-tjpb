@@ -10,7 +10,9 @@ import threading
 import re
 import tempfile
 import time
-import uuid
+import hashlib
+import random
+from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
@@ -36,6 +38,50 @@ def _editions():
             for name, balance in (("original", False), ("balanced", True))}
 
 
+def printed_exam(bank, code=None):
+    """Reproduz o caderno V2. O sufixo detecta erro de digitação ou de versão."""
+    if code is None:
+        seed = secrets.token_hex(5).upper()
+    else:
+        match = re.fullmatch(r"(?:ATLAS-TJPB-)?V2-([A-F0-9]{10})-([A-F0-9]{8})",
+                             str(code).strip().upper())
+        if not match:
+            raise ValueError("Digite o protocolo V2 que aparece na prova.")
+        seed = match[1]
+    rng = random.Random("atlas-v2-" + seed)
+    skills = ("portugues", "raciocinio_logico", "informatica_lgpd")
+    ordered = []
+    for skill, size in zip(skills, (10, 5, 5)):
+        ordered.extend(rng.sample([q for q in bank if q.skill == skill], size))
+    ordered.extend(rng.sample([q for q in bank if q.skill not in skills], 40))
+    targets = list("ABCDE"*12)
+    for _ in range(200):
+        rng.shuffle(targets)
+        if not re.search(r"(.)\1\1", "".join(targets)):
+            break
+    else:
+        targets = rng.sample(list("ABCDE"), 5)*12
+    result = []
+    for q, target in zip(ordered, targets):
+        if q.id == "cp-02" and q.options[q.answer] == "Recolhimento":
+            q = replace(q, prompt="Um contribuinte pagou um tributo ao banco arrecadador em dezembro. "
+                        "O banco transferiu os recursos ao Tesouro em janeiro do ano seguinte. "
+                        "Para fins orçamentários, a receita pertence ao exercício em que ocorreu qual etapa?",
+                        options=dict(zip("ABCDE", ("Arrecadação", "Recolhimento", "Previsão",
+                                                   "Lançamento", "Inscrição em dívida ativa"))),
+                        answer="A", explanation="A arrecadação ocorreu em dezembro, quando o contribuinte pagou. "
+                        "O recolhimento em janeiro não muda o exercício da receita (Lei 4.320/1964, art. 35, I).")
+        others = [v for k, v in q.options.items() if k != q.answer]
+        rng.shuffle(others)
+        options = {k: q.options[q.answer] if k == target else others.pop() for k in "ABCDE"}
+        result.append(replace(q, options=options, answer=target))
+    content = json.dumps([(q.id, q.prompt, q.options, q.answer) for q in result], sort_keys=True)
+    check = hashlib.sha256(content.encode()).hexdigest()[:8].upper()
+    if code is not None and match[2] != check:
+        raise ValueError("O protocolo não confere com este caderno. Verifique os caracteres antes de calcular.")
+    return f"ATLAS-TJPB-V2-{seed}-{check}", result
+
+
 def _ticket(expires, editions):
     # Vincula a conferência ao banco usado na leitura, mesmo em caso de atualização.
     return hmac.new(_REVIEW_SECRET, f"{expires}|{editions!r}".encode(), "sha256").hexdigest()
@@ -58,6 +104,8 @@ def preview(payload):
             _ticket(expires, editions), str(payload.get("ticket", ""))):
         raise ValueError("A conferência expirou. Envie o arquivo novamente.")
     questions = editions.get(payload.get("version"), [])
+    if payload.get("version") == "v2":
+        _, questions = printed_exam(editions["original"], payload.get("protocol") or "")
     marks = payload.get("marks")
     if len(questions) != 60 or not isinstance(marks, str) or not re.fullmatch("[A-E-]{60}", marks):
         raise ValueError("Confira o modelo e informe as 60 respostas, inclusive as em branco.")
@@ -233,11 +281,7 @@ class Handler(BaseHTTPRequestHandler):
         return "\n".join(output)
 
     def _print_page(self) -> None:
-        questions = load_questions(APP_DIR / "data" / "questions.json")
-        if len(questions) < 60:
-            raise ValueError("Banco insuficiente para gerar a prova completa")
-        questions = questions[:60]
-        protocol = "ATLAS-TJPB-" + uuid.uuid4().hex[:12].upper()
+        protocol, questions = printed_exam(_editions()["original"])
         question_html = []
         for number, question in enumerate(questions, 1):
             options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in sorted(question.options.items()))
@@ -251,6 +295,10 @@ class Handler(BaseHTTPRequestHandler):
         body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:16px}.answer-row{display:grid;grid-template-columns:34px repeat(5,1fr);gap:4px;align-items:center;border:1px solid #111;padding:7px 5px;min-height:28px;font-size:12px}.answer-row b{text-align:center}.answer-cell{text-align:center;white-space:nowrap}.answer-cell i{display:inline-block;width:14px;height:14px;border:1.5px solid #111;border-radius:50%;vertical-align:-3px;margin-right:2px}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}
         </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: __PROTOCOL__</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + answer_rows + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
         body = body.replace("__PROTOCOL__", protocol)
+        body = body.replace("<h2>Folha de respostas</h2>",
+                            f"<h2>Folha de respostas</h2><p>Protocolo: {protocol}</p>")
+        body = body.replace("O gabarito não aparece nesta impressão.",
+                            "Guarde o protocolo V2. Ele identifica a ordem das questões e das alternativas.")
         data = body.encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self._security_headers()
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)

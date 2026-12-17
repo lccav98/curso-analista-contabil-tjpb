@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw
 
 from src.booklet import read_booklet
 from src.ocr_pipeline import process_scan
-from src.web_app import _editions, preview, review_options
+from src.web_app import _editions, preview, review_options, printed_exam
+from collections import Counter
 
 
 def fixture():
@@ -26,6 +27,38 @@ def fixture():
 
 
 class BookletTests(unittest.TestCase):
+    def test_protocol_replays_question_and_option_order(self):
+        bank = _editions()["original"]
+        expected = {q.id: q.options[q.answer] for q in bank}
+        expected["cp-02"] = "Arrecadação"
+        previous = None
+        for i in range(100):
+            with patch("src.web_app.secrets.token_hex", return_value=f"{i:010x}"):
+                code, qs = printed_exam(bank)
+            self.assertEqual(printed_exam(bank, code.lower()), (code, qs))
+            self.assertEqual(len(set(q.id for q in qs)), 60)
+            self.assertEqual(Counter(q.skill for q in qs[:20]),
+                             {"portugues": 10, "raciocinio_logico": 5, "informatica_lgpd": 5})
+            self.assertEqual({q.id:q.options[q.answer] for q in qs}, expected)
+            self.assertTrue(all(list(q.options) == list("ABCDE") for q in qs))
+            key = "".join(q.answer for q in qs)
+            self.assertEqual(Counter(key), Counter("ABCDE"*12))
+            self.assertNotRegex(key, r"(.)\1\1")
+            if previous:
+                self.assertNotEqual([q.id for q in previous], [q.id for q in qs])
+                self.assertNotEqual("".join(q.answer for q in previous), key)
+            previous = qs
+
+    def test_preview_requires_correct_protocol(self):
+        code, qs = printed_exam(_editions()["original"])
+        payload = dict(review_options(), version="v2", confirmed=True,
+                       marks="".join(q.answer for q in qs))
+        for invalid in ("", code[:-1], code[:-1] + ("0" if code[-1] != "0" else "1")):
+            with self.assertRaises(ValueError):
+                preview(dict(payload, protocol=invalid))
+        result = preview(dict(payload, protocol=code))
+        self.assertEqual((result["score"], result["total"]), (60, 60))
+
     def test_pixels(self):
         self.assertEqual(read_booklet(fixture()), ["C", "?", "", "?"])
 

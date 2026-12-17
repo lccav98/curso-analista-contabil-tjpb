@@ -82,8 +82,9 @@ function showReview(result){
   reviewPanel.hidden=false;
   reviewPanel.innerHTML=`
     <h3>Confira seu caderno</h3>
-    <p>Compare as alternativas A das questões 1 e 59 com o papel. Se nenhuma combinação coincidir, não calcule a nota.</p>
-    <label>Versão impressa <select required><option value="">Selecione a combinação</option></select></label>
+    <p>Se o protocolo começa com ATLAS-TJPB-V2, digite-o abaixo. Só para provas antigas, compare a alternativa A das questões 1 e 59.</p>
+    <label>Versão impressa <select required><option value="v2">Prova com protocolo V2</option></select></label>
+    <label class="protocol-field">Protocolo <input type="text" maxlength="40" required placeholder="ATLAS-TJPB-V2-…" autocomplete="off" style="padding:10px;max-width:100%;font-size:16px"></label>
     <p class="page-guide"></p>
     <p>Confira todas as letras. Escolha “Branco” apenas se deixou a questão sem resposta.</p>
     <div class="review-grid"></div>
@@ -91,7 +92,9 @@ function showReview(result){
     <button type="button" class="button button-dark">Calcular resultado</button>
     <div role="status"></div><div class="review-errors"></div>`;
   const version=reviewPanel.querySelector('select');
-  for(const [id,label] of Object.entries(versions))version.add(new Option(label,id));
+  const protocol=reviewPanel.querySelector('[type=text]');
+  if(result.protocol?.startsWith('ATLAS-TJPB-V2-'))protocol.value=result.protocol;
+  for(const [id,label] of Object.entries(versions))version.add(new Option('Antiga · '+label,id));
   let first=1;
   if(result.source==='booklet'){
     reviewPanel.querySelector('.page-guide').textContent=result.pages.map(p=>{
@@ -101,7 +104,7 @@ function showReview(result){
     }).join('   /   ');
   }
   const grid=reviewPanel.querySelector('.review-grid');
-  const confirm=reviewPanel.querySelector('input');
+  const confirm=reviewPanel.querySelector('[type=checkbox]');
   const button=reviewPanel.querySelector('button');
   const output=reviewPanel.querySelector('[role=status]');
   const errors=reviewPanel.querySelector('.review-errors');
@@ -119,19 +122,20 @@ function showReview(result){
     grid.append(label);
     return select;
   });
-  reviewPanel.onchange=event=>{
+  reviewPanel.oninput=event=>{
+    protocol.parentElement.hidden=version.value!=='v2';
     if(event.target!==confirm)confirm.checked=false;
     errors.replaceChildren();
     output.textContent='';
   };
   button.onclick=async()=>{
-    const pending=[version,...fields].find(field=>!field.value);
+    const pending=[version,...(version.value==='v2'?[protocol]:[]),...fields].find(field=>!field.value);
     if(pending){pending.reportValidity();return;}
     if(!confirm.checked){output.textContent='Confirme a conferência antes de calcular.';return;}
-    const controls=[version,...fields,button,confirm];
+    const controls=[version,protocol,...fields,button,confirm];
     controls.forEach(field=>field.disabled=true);
     try{
-      const payload={version:version.value,marks:fields.map(f=>f.value).join(''),confirmed:true,expires,ticket};
+      const payload={version:version.value,protocol:protocol.value,marks:fields.map(f=>f.value).join(''),confirmed:true,expires,ticket};
       const grade=await requestScan('/api/ocr/preview',{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       output.textContent='Resultado conferido · '+grade.score+' de '+grade.total+' acertos ('+
         (100*grade.score/grade.total).toFixed(1).replace('.',',')+'%). Esta prévia não altera seu histórico.';

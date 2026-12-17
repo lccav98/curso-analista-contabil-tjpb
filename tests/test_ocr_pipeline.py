@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from src.ocr_pipeline import _is_pdf, _omr_answers, _parse_answers, _pdf_pages, _protocol
+from src.ocr_pipeline import _is_pdf, _omr_answers, _option_token, _parse_answers, _pdf_pages, _protocol
 
 
 class OCRPipelineTests(unittest.TestCase):
@@ -59,6 +59,12 @@ class OCRPipelineTests(unittest.TestCase):
         answers, ambiguous = _omr_answers(b"not-an-image", tsv)
         self.assertEqual(answers, {})
         self.assertEqual(ambiguous, ["12"])
+
+    def test_omr_accepts_common_ocr_variants(self):
+        self.assertEqual(_option_token("A)5"), "A")
+        self.assertEqual(_option_token("c]"), "C")
+        self.assertEqual(_option_token("D."), "D")
+        self.assertEqual(_option_token("texto"), "")
 
 
 if __name__ == "__main__":

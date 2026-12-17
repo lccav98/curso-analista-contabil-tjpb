@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import patch
 
-from src.ocr_pipeline import _is_pdf, _parse_answers, _pdf_pages, _protocol
+from src.ocr_pipeline import _is_pdf, _omr_answers, _parse_answers, _pdf_pages, _protocol
 
 
 class OCRPipelineTests(unittest.TestCase):
@@ -31,6 +31,20 @@ class OCRPipelineTests(unittest.TestCase):
         glob.return_value = [FakePage()]
         self.assertEqual(_pdf_pages(b"%PDF-fake"), [b"png"])
         self.assertEqual(run.call_args.args[0][0], "pdftoppm")
+
+    @patch("src.ocr_pipeline._mark_score", side_effect=[0.22, 0.08, 0.04, 0.03, 0.03])
+    def test_omr_accepts_clear_mark_and_rejects_weak_marks(self, score):
+        tsv = """level\tpage_num\tblock_num\tpar_num\tline_num\tword_num\tleft\ttop\twidth\theight\tconf\ttext
+5\t1\t1\t1\t1\t1\t10\t10\t20\t20\t90\t12.
+5\t1\t1\t1\t1\t2\t10\t30\t20\t20\t90\tA)
+5\t1\t1\t1\t1\t3\t40\t30\t20\t20\t90\tB)
+5\t1\t1\t1\t1\t4\t70\t30\t20\t20\t90\tC)
+5\t1\t1\t1\t1\t5\t100\t30\t20\t20\t90\tD)
+5\t1\t1\t1\t1\t6\t130\t30\t20\t20\t90\tE)
+"""
+        answers, ambiguous = _omr_answers(b"not-an-image", tsv)
+        self.assertEqual(answers, {"12": "A"})
+        self.assertEqual(ambiguous, [])
 
 
 if __name__ == "__main__":

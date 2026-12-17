@@ -33,13 +33,22 @@ if(scanInput&&sendScan){
       const form=new FormData(); form.append('scan',file);
       const response=await fetch('/api/ocr',{method:'POST',body:form});
       const result=await response.json();
-      if(!response.ok) throw new Error(result.error||'Não foi possível enviar o arquivo.');
+      if(!response.ok){
+        const messages={unauthorized:'A sessão expirou. Recarregue a página e tente novamente.',too_many_requests:'Muitas tentativas em pouco tempo. Aguarde um minuto.','Arquivo de scan vazio':'Selecione um arquivo antes de enviar.'};
+        throw new Error(messages[result.error]||result.error||'Não foi possível enviar o arquivo.');
+      }
       const count=Object.keys(result.answers||{}).length;
       assessmentResult.textContent=result.review_required?`Leitura preliminar: ${count} resposta(s). Revise os itens indicados antes da nota final.`:`Leitura concluída: ${count} resposta(s) reconhecida(s).`;
       scanStatus.textContent=`Status: ${result.status||'recebido'} · confiança ${Math.round((result.confidence||0)*100)}%`;
       if(result.protocol) assessmentResult.textContent+=` Protocolo: ${result.protocol}.`;
       assessmentLink.href=result.study_url||'/apostila';
-    }catch(error){scanStatus.textContent=error.message;assessmentResult.textContent='O envio não foi concluído. Tente uma imagem mais nítida.';}
+    }catch(error){
+      scanStatus.textContent=error.message;
+      assessmentResult.textContent=error.message.includes('nítida')||error.message.includes('legível')
+        ? error.message
+        : 'O envio não foi concluído. '+error.message;
+    }
     finally{sendScan.disabled=false;}
   });
 }
+

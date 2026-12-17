@@ -38,7 +38,7 @@ if(scanInput&&sendScan){
         throw new Error(messages[result.error]||result.error||'Não foi possível enviar o arquivo.');
       }
       const count=Object.keys(result.answers||{}).length;
-      assessmentResult.textContent=result.review_required?`Leitura preliminar: ${count} resposta(s). Revise os itens indicados antes da nota final.`:`Leitura concluída: ${count} resposta(s) reconhecida(s).`;
+      assessmentResult.textContent=result.message|| (result.review_required?`Leitura preliminar: ${count} resposta(s). Revise os itens indicados antes da nota final.`:`Leitura concluída: ${count} resposta(s) reconhecida(s).`);
       if((result.ambiguous_answers||[]).length){
         assessmentResult.textContent+=` Itens ambíguos: ${result.ambiguous_answers.join(', ')}.`;
       }

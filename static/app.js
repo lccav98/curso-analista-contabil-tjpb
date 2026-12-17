@@ -39,6 +39,9 @@ if(scanInput&&sendScan){
       }
       const count=Object.keys(result.answers||{}).length;
       assessmentResult.textContent=result.review_required?`Leitura preliminar: ${count} resposta(s). Revise os itens indicados antes da nota final.`:`Leitura concluída: ${count} resposta(s) reconhecida(s).`;
+      if((result.ambiguous_answers||[]).length){
+        assessmentResult.textContent+=` Itens ambíguos: ${result.ambiguous_answers.join(', ')}.`;
+      }
       scanStatus.textContent=`Status: ${result.status||'recebido'} · confiança ${Math.round((result.confidence||0)*100)}%`;
       if(result.protocol) assessmentResult.textContent+=` Protocolo: ${result.protocol}.`;
       assessmentLink.href=result.study_url||'/apostila';

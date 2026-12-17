@@ -1,4 +1,6 @@
 import unittest
+import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from src.ocr_pipeline import _is_pdf, _omr_answers, _option_token, _parse_answers, _pdf_pages, _protocol
@@ -21,15 +23,14 @@ class OCRPipelineTests(unittest.TestCase):
     def test_protocol_accepts_generated_placeholder(self):
         self.assertEqual(_protocol("ATLAS-TJPB-________________", ""), "ATLAS-TJPB-________________")
 
-    @patch("src.ocr_pipeline.Path.glob")
     @patch("src.ocr_pipeline.subprocess.run")
-    def test_pdf_pages_uses_pdftoppm(self, run, glob):
-        class FakePage:
-            def read_bytes(self):
-                return b"png"
-
-        glob.return_value = [FakePage()]
-        self.assertEqual(_pdf_pages(b"%PDF-fake"), [b"png"])
+    def test_pdf_pages_uses_pdftoppm(self, run):
+        with tempfile.TemporaryDirectory() as temp:
+            paths = [Path(temp)/f"page-{n}.pgm" for n in (2, 10)]
+            for page in paths:
+                page.touch()
+            self.assertEqual(_pdf_pages(b"%PDF-fake", Path(temp)), paths)
+        self.assertIn("-scale-to", run.call_args.args[0])
         self.assertEqual(run.call_args.args[0][0], "pdftoppm")
 
     @patch("src.ocr_pipeline._mark_score", side_effect=[0.22, 0.08, 0.04, 0.03, 0.03])
@@ -42,7 +43,7 @@ class OCRPipelineTests(unittest.TestCase):
 5\t1\t1\t1\t1\t5\t100\t30\t20\t20\t90\tD)
 5\t1\t1\t1\t1\t6\t130\t30\t20\t20\t90\tE)
 """
-        answers, ambiguous = _omr_answers(b"not-an-image", tsv)
+        answers, ambiguous = _omr_answers(b"P5\n1 1\n255\n\xff", tsv)
         self.assertEqual(answers, {"12": "A"})
         self.assertEqual(ambiguous, [])
 
@@ -56,7 +57,7 @@ class OCRPipelineTests(unittest.TestCase):
 5\t1\t1\t1\t1\t5\t100\t30\t20\t20\t90\tD)
 5\t1\t1\t1\t1\t6\t130\t30\t20\t20\t90\tE)
 """
-        answers, ambiguous = _omr_answers(b"not-an-image", tsv)
+        answers, ambiguous = _omr_answers(b"P5\n1 1\n255\n\xff", tsv)
         self.assertEqual(answers, {})
         self.assertEqual(ambiguous, ["12"])
 
@@ -69,4 +70,3 @@ class OCRPipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
-

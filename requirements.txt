@@ -1,2 +1,2 @@
 Pillow>=10.0,<13
-# O núcleo usa somente a biblioteca padrão do Python 3.11+.
+numpy>=1.26,<3

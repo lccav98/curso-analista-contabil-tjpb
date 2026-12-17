@@ -23,35 +23,126 @@ const sendScan=document.querySelector('#send-scan');
 const scanStatus=document.querySelector('#scan-status');
 const assessmentResult=document.querySelector('#assessment-result');
 const assessmentLink=document.querySelector('#assessment-link');
+const reviewPanel=document.createElement('section');
+reviewPanel.className='scan-review';
+reviewPanel.hidden=true;
 if(scanInput&&sendScan){
-  scanInput.addEventListener('change',()=>{scanStatus.textContent=scanInput.files[0]?`Arquivo selecionado: ${scanInput.files[0].name}`:'Aguardando arquivo.';});
+  sendScan.closest('.delivery-grid').after(reviewPanel);
+  assessmentResult.setAttribute('aria-live','polite');
+  scanInput.addEventListener('change',()=>{
+    reviewPanel.hidden=true;
+    reviewPanel.replaceChildren();
+    assessmentResult.textContent='Aguardando o envio.';
+    scanStatus.textContent=scanInput.files[0]?'Arquivo selecionado: '+scanInput.files[0].name:'Aguardando arquivo.';
+  });
   sendScan.addEventListener('click',async()=>{
     const file=scanInput.files[0];
-    if(!file){scanStatus.textContent='Selecione o scan ou a foto da prova.';return;}
-    sendScan.disabled=true; scanStatus.textContent='Lendo a prova…';
+    if(!file){scanStatus.textContent='Selecione o PDF ou a foto da prova.';return;}
+    sendScan.disabled=scanInput.disabled=true;
+    reviewPanel.hidden=true;
+    scanStatus.textContent='Lendo a prova…';
+    assessmentResult.textContent='Localizando as alternativas.';
     try{
-      const form=new FormData(); form.append('scan',file);
-      const response=await fetch('/api/ocr',{method:'POST',body:form});
-      const result=await response.json();
-      if(!response.ok){
-        const messages={unauthorized:'A sessão expirou. Recarregue a página e tente novamente.',too_many_requests:'Muitas tentativas em pouco tempo. Aguarde um minuto.','Arquivo de scan vazio':'Selecione um arquivo antes de enviar.'};
-        throw new Error(messages[result.error]||result.error||'Não foi possível enviar o arquivo.');
-      }
+      const form=new FormData();
+      form.append('scan',file);
+      const result=await requestScan('/api/ocr', {body:form});
       const count=Object.keys(result.answers||{}).length;
-      assessmentResult.textContent=result.message|| (result.review_required?`Leitura preliminar: ${count} resposta(s). Revise os itens indicados antes da nota final.`:`Leitura concluída: ${count} resposta(s) reconhecida(s).`);
-      if((result.ambiguous_answers||[]).length){
-        assessmentResult.textContent+=` Itens ambíguos: ${result.ambiguous_answers.join(', ')}.`;
+      const doubts=result.ambiguous_answers||[];
+      const timings=result.timings_ms;
+      scanStatus.textContent=count+' de 60 respostas lidas'+(doubts.length?' · '+doubts.length+' para conferir':'');
+      if(timings){
+        const seconds=ms=>((ms||0)/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})+' s';
+        scanStatus.textContent+=' · Total '+seconds(timings.total)+' · Conversão '+seconds(timings.rasterization)
+          +' · Texto '+seconds(timings.ocr)+' · Marcações '+seconds(timings.omr);
       }
-      scanStatus.textContent=`Status: ${result.status||'recebido'} · confiança ${Math.round((result.confidence||0)*100)}%`;
-      if(result.protocol) assessmentResult.textContent+=` Protocolo: ${result.protocol}.`;
-      assessmentLink.href=result.study_url||'/apostila';
+      assessmentResult.textContent=result.message||'Confira as respostas.';
+      if(doubts.length)assessmentResult.textContent+=' Confira '+doubts.join(', ')+'.';
+      if(result.protocol)assessmentResult.textContent+=' Protocolo '+result.protocol+'.';
+      assessmentLink.href='/apostila';
+      if(result.review)showReview(result);
     }catch(error){
       scanStatus.textContent=error.message;
-      assessmentResult.textContent=error.message.includes('nítida')||error.message.includes('legível')
-        ? error.message
-        : 'O envio não foi concluído. '+error.message;
+      assessmentResult.textContent='Não foi possível concluir a leitura.';
+    }finally{
+      sendScan.disabled=scanInput.disabled=false;
     }
-    finally{sendScan.disabled=false;}
   });
 }
 
+async function requestScan(url,options){
+  const response=await fetch(url,{method:'POST',...options});
+  const result=await response.json().catch(()=>null);
+  const messages={401:'A sessão expirou. Recarregue a página.',413:'O arquivo ultrapassa o limite de envio.',429:'Aguarde um minuto antes de enviar novamente.'};
+  if(!response.ok||!result)throw new Error(messages[response.status]||result?.error||'Falha de comunicação. Tente novamente.');
+  return result;
+}
+
+function showReview(result){
+  const {versions,expires,ticket}=result.review;
+  reviewPanel.hidden=false;
+  reviewPanel.innerHTML=`
+    <h3>Confira seu caderno</h3>
+    <p>Compare as alternativas A das questões 1 e 59 com o papel. Se nenhuma combinação coincidir, não calcule a nota.</p>
+    <label>Versão impressa <select required><option value="">Selecione a combinação</option></select></label>
+    <p class="page-guide"></p>
+    <p>Confira todas as letras. Escolha “Branco” apenas se deixou a questão sem resposta.</p>
+    <div class="review-grid"></div>
+    <label><input type="checkbox"> Conferi a versão, a ordem das páginas e as 60 respostas.</label>
+    <button type="button" class="button button-dark">Calcular resultado</button>
+    <div role="status"></div><div class="review-errors"></div>`;
+  const version=reviewPanel.querySelector('select');
+  for(const [id,label] of Object.entries(versions))version.add(new Option(label,id));
+  let first=1;
+  if(result.source==='booklet'){
+    reviewPanel.querySelector('.page-guide').textContent=result.pages.map(p=>{
+      const start=first;
+      first+=p.blocks;
+      return 'Pág. '+p.page+' · '+start+'–'+(first-1);
+    }).join('   /   ');
+  }
+  const grid=reviewPanel.querySelector('.review-grid');
+  const confirm=reviewPanel.querySelector('input');
+  const button=reviewPanel.querySelector('button');
+  const output=reviewPanel.querySelector('[role=status]');
+  const errors=reviewPanel.querySelector('.review-errors');
+  const fields=Array.from({length:60},(_,index)=>{
+    const key=String(index+1).padStart(2,'0');
+    const label=document.createElement('label');
+    label.textContent=key+' ';
+    const select=document.createElement('select');
+    select.required=true;
+    select.add(new Option(result.ambiguous_answers?.includes(key)?'Conferir':'Sem leitura',''));
+    for(const letter of 'ABCDE')select.add(new Option(letter,letter));
+    select.add(new Option('Branco','-'));
+    select.value=result.answers?.[key]||'';
+    label.append(select);
+    grid.append(label);
+    return select;
+  });
+  reviewPanel.onchange=event=>{
+    if(event.target!==confirm)confirm.checked=false;
+    errors.replaceChildren();
+    output.textContent='';
+  };
+  button.onclick=async()=>{
+    const pending=[version,...fields].find(field=>!field.value);
+    if(pending){pending.reportValidity();return;}
+    if(!confirm.checked){output.textContent='Confirme a conferência antes de calcular.';return;}
+    const controls=[version,...fields,button,confirm];
+    controls.forEach(field=>field.disabled=true);
+    try{
+      const payload={version:version.value,marks:fields.map(f=>f.value).join(''),confirmed:true,expires,ticket};
+      const grade=await requestScan('/api/ocr/preview',{headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      output.textContent='Resultado conferido · '+grade.score+' de '+grade.total+' acertos ('+
+        (100*grade.score/grade.total).toFixed(1).replace('.',',')+'%). Esta prévia não altera seu histórico.';
+      if(grade.excluded.length)output.textContent+=' Questão '+grade.excluded.join(', ')+' fora da prévia. Faltou a alternativa “arrecadação” (art. 35, I, da Lei 4.320/1964).';
+      errors.replaceChildren();
+      for(const item of grade.mistakes){
+        const p=document.createElement('p');
+        p.textContent='Questão '+item.number+' · Resposta correta '+item.answer+'. '+item.explanation;
+        errors.append(p);
+      }
+    }catch(error){output.textContent=error.message;}
+    finally{controls.forEach(field=>field.disabled=false);}
+  };
+}

@@ -281,7 +281,7 @@ class AdaptiveCourse:
         return msg.as_string()
 
 
-def load_questions(path: str | Path) -> list[Question]:
+def load_questions(path: str | Path, *, balance: bool = True) -> list[Question]:
     source_path = Path(path)
     data = json.loads(source_path.read_text(encoding="utf-8"))
     extra_path = source_path.with_name("questions_extra.json")
@@ -303,6 +303,8 @@ def load_questions(path: str | Path) -> list[Question]:
             errors.append(f"{question.id}: enunciado e explicação são obrigatórios")
     if errors:
         raise ValueError("Banco de questões inválido:\n- " + "\n- ".join(errors))
+    if not balance:
+        return questions
     # Embaralha somente a posição das alternativas, preservando o conteúdo
     # correto. A sequência é fixa e equilibrada para não concentrar o gabarito
     # em uma letra nem criar um padrão previsível durante a prova.
@@ -342,4 +344,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-

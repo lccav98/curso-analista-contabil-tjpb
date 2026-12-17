@@ -5,6 +5,8 @@ import json
 import os
 import html
 import hmac
+import secrets
+import threading
 import re
 import tempfile
 import time
@@ -24,6 +26,50 @@ MAX_REQUEST_BYTES = 12 * 1024 * 1024
 RATE_WINDOW_SECONDS = 60
 RATE_LIMIT = 120
 _REQUESTS: dict[str, list[float]] = {}
+_SCAN_SLOT = threading.BoundedSemaphore(1)
+_REVIEW_SECRET = secrets.token_bytes(32)
+
+
+def _editions():
+    bank = APP_DIR / "data" / "questions.json"
+    return {name: load_questions(bank, balance=balance)[:60]
+            for name, balance in (("original", False), ("balanced", True))}
+
+
+def _ticket(expires, editions):
+    # Vincula a conferência ao banco usado na leitura, mesmo em caso de atualização.
+    return hmac.new(_REVIEW_SECRET, f"{expires}|{editions!r}".encode(), "sha256").hexdigest()
+
+
+def review_options():
+    editions = _editions()
+    expires = int(time.time()) + 3600
+    return {"expires": expires, "ticket": _ticket(expires, editions),
+            "versions": {name: f"1A = {qs[0].options['A']} · 59A = {qs[58].options['A']}"
+                         for name, qs in editions.items() if len(qs) == 60}}
+
+
+def preview(payload):
+    if not isinstance(payload, dict) or payload.get("confirmed") is not True:
+        raise ValueError("Confirme a versão do caderno e as respostas.")
+    editions = _editions()
+    expires = int(payload.get("expires", 0))
+    if expires < time.time() or not hmac.compare_digest(
+            _ticket(expires, editions), str(payload.get("ticket", ""))):
+        raise ValueError("A conferência expirou. Envie o arquivo novamente.")
+    questions = editions.get(payload.get("version"), [])
+    marks = payload.get("marks")
+    if len(questions) != 60 or not isinstance(marks, str) or not re.fullmatch("[A-E-]{60}", marks):
+        raise ValueError("Confira o modelo e informe as 60 respostas, inclusive as em branco.")
+    # No caderno antigo faltou a opção "arrecadação" (Lei 4.320, art. 35, I).
+    excluded = [i for i, q in enumerate(questions, 1)
+                if q.id == "cp-02" and q.options[q.answer] == "Recolhimento"]
+    mistakes = [{"number": i, "answer": q.answer, "explanation": q.explanation}
+                for i, (q, mark) in enumerate(zip(questions, marks), 1)
+                if i not in excluded and mark != q.answer]
+    total = 60 - len(excluded)
+    return {"score": total - len(mistakes), "total": total, "excluded": excluded,
+            "mistakes": mistakes, "preview": True}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -194,7 +240,7 @@ class Handler(BaseHTTPRequestHandler):
         protocol = "ATLAS-TJPB-" + uuid.uuid4().hex[:12].upper()
         question_html = []
         for number, question in enumerate(questions, 1):
-            options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in question.options.items())
+            options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in sorted(question.options.items()))
             question_html.append(f"<article class='question'><h3>{number}. {html.escape(question.prompt)}</h3><ul>{options}</ul></article>")
         answer_rows = "".join(
             "<div class='answer-row'><b>{:02d}</b>{}</div>".format(
@@ -225,7 +271,7 @@ class Handler(BaseHTTPRequestHandler):
             match = re.search(rb'filename="([^"]+)"', header)
             if match:
                 filename = match.group(1).decode("utf-8", errors="replace")
-            return filename, content.rstrip(b"\r\n-")
+            return filename, content.removesuffix(b"\r\n")
         raise ValueError("Envie o arquivo no campo scan")
 
     def do_POST(self) -> None:
@@ -233,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
         # O upload é iniciado pelo navegador público. Ele permanece protegido
         # por limite de tamanho, rate limit e validação do pipeline; as demais
         # operações continuam exigindo a chave da API.
-        if path != "/api/ocr" and not self._authorized():
+        if path not in {"/api/ocr", "/api/ocr/preview"} and not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if self._rate_limited():
             return self._json({"error": "too_many_requests"}, 429)
@@ -243,10 +289,20 @@ class Handler(BaseHTTPRequestHandler):
                 if length == 0:
                     raise ValueError("Envie um arquivo de prova")
                 filename, scan = self._scan_upload(self.rfile.read(length))
-                result = process_scan(scan, filename, self.headers.get("X-OCR-Protocol", ""))
+                if not _SCAN_SLOT.acquire(blocking=False):
+                    return self._json({"error": "Há outra prova em leitura. Tente novamente em instantes."}, 503)
+                try:
+                    result = process_scan(scan, filename, self.headers.get("X-OCR-Protocol", ""))
+                finally:
+                    _SCAN_SLOT.release()
+                result["review"] = review_options()
                 return self._json(result)
             length = self._request_size()
+            if path == "/api/ocr/preview" and length > 2048:
+                return self._json({"error": "Conferência inválida."}, 413)
             payload = json.loads(self.rfile.read(length) or b"{}")
+            if path == "/api/ocr/preview":
+                return self._json(preview(payload))
             if path == "/api/student":
                 return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
             if path == "/api/seed":
@@ -274,4 +330,3 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", "8080"))
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
-

@@ -123,6 +123,24 @@ def preview(payload):
             "mistakes": mistakes, "preview": True}
 
 
+def _case_html(protocol: str) -> str:
+    lines = "".join(f"<div class='case-line'><span>{n:02d}</span></div>" for n in range(1, 31))
+    return f"""<section class='case-page' aria-labelledby='case-title'>
+      <h2 id='case-title'>Estudo de caso — Contabilidade</h2>
+      <p class='case-meta'><b>40 pontos · até 30 linhas</b> · Protocolo: {html.escape(protocol)}</p>
+      <p>Uma empresa prestadora de serviços inicia o mês com R$ 100.000 em Caixa e R$ 30.000 em obrigações com fornecedores, sem outros ativos ou passivos. Durante o mês:</p>
+      <ol>
+        <li>paga R$ 12.000 das obrigações já registradas;</li>
+        <li>recebe R$ 40.000 de empréstimo bancário, com vencimento em até 12 meses;</li>
+        <li>compra à vista, por R$ 25.000, um equipamento no último dia do mês, disponível para uso apenas no mês seguinte;</li>
+        <li>recebe R$ 9.000 por serviços prestados no próprio mês, ainda não registrados.</li>
+      </ol>
+      <p>Desconsidere juros, tributos, custos e outros fatos. Explique os efeitos contábeis dos quatro fatos, distinguindo movimentação de Caixa de reconhecimento no resultado. Apure os saldos finais de Caixa, Ativo, Passivo e Patrimônio Líquido, além do resultado do mês, e demonstre a equação patrimonial final.</p>
+      <p class='case-meta'>Corrija esta parte separadamente. Não inclua esta página no arquivo de leitura da prova objetiva.</p>
+      <div class='case-lines' aria-label='Folha de resposta com 30 linhas'>{lines}</div>
+    </section>"""
+
+
 class Handler(BaseHTTPRequestHandler):
     def _json(self, payload: dict, status: int = 200) -> None:
         data = json.dumps(payload, ensure_ascii=False, default=str).encode()
@@ -298,7 +316,9 @@ class Handler(BaseHTTPRequestHandler):
         )
         body = """<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Prova impressa — Atlas Contábil</title><style>
         body{font:16px Arial,sans-serif;color:#111;max-width:900px;margin:0 auto;padding:28px}.toolbar{background:#f3f0eb;padding:16px;margin-bottom:24px}button{padding:10px 16px;font-weight:bold}h1{font-size:24px}.meta{border:1px solid #111;padding:14px;display:grid;grid-template-columns:2fr 1fr;gap:10px}.question{break-inside:avoid;border-bottom:1px solid #ddd;padding:12px 0}.question h3{font-size:16px;line-height:1.45;margin:0 0 8px}.question ul{list-style:none;padding:0;margin:0}.question li{padding:4px 0;line-height:1.4}.answer-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:16px}.answer-row{display:grid;grid-template-columns:34px repeat(5,1fr);gap:4px;align-items:center;border:1px solid #111;padding:7px 5px;min-height:28px;font-size:12px}.answer-row b{text-align:center}.answer-cell{text-align:center;white-space:nowrap}.answer-cell i{display:inline-block;width:14px;height:14px;border:1.5px solid #111;border-radius:50%;vertical-align:-3px;margin-right:2px}.page-break{break-before:page}@media print{.toolbar{display:none}body{padding:0}.question{font-size:12px}.question h3{font-size:13px}}
-        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir prova completa</button><p>A prova contém enunciados, alternativas e folha de respostas. Resolva no papel e devolva o scan/foto pelo painel.</p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: __PROTOCOL__</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + answer_rows + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p></body></html>"""
+        .case-page{break-before:page;font-size:13px;line-height:1.3}.case-page h2{margin:0 0 .4em}.case-page p,.case-page ol{margin:.48em 0}.case-page ol{padding-left:1.8em}.case-meta{font-size:11px}.case-lines{margin-top:.65em;border-top:1px solid #888}.case-line{height:5.8mm;border-bottom:1px solid #888;display:flex;align-items:center;break-inside:avoid}.case-line span{color:#444;font-size:10px;width:10mm;text-align:center}
+        @media print{body:has(#include-case:not(:checked)) .case-page{display:none}}
+        </style></head><body><div class='toolbar'><button onclick='window.print()'>Imprimir caderno</button><p>Planeje uma sessão de 5 horas: 60 questões objetivas e 1 estudo de caso. Na leitura digital, envie apenas as páginas da parte objetiva.</p><p><label><input id="include-case" type="checkbox" checked> Incluir o estudo de caso na impressão</label></p></div><h1>Atlas Contábil — Prova presencial simulada</h1><div class='meta'><span>Nome: __________________________________</span><span>Data: ____/____/______</span><span>Protocolo: __PROTOCOL__</span><span>Tempo: __________________</span></div><p><b>Instruções:</b> marque uma única alternativa. O gabarito não aparece nesta impressão.</p><h2>Questões</h2>""" + "".join(question_html) + """<div class='page-break'></div><h2>Folha de respostas</h2><div class='answer-grid'>""" + answer_rows + """</div><h2>Registro do candidato</h2><p>Tempo de início: __________ &nbsp;&nbsp; Tempo de término: __________</p><p>Observações:</p><p>________________________________________________________________________________</p>""" + _case_html(protocol) + """</body></html>"""
         body = body.replace("__PROTOCOL__", protocol)
         body = body.replace("<h2>Folha de respostas</h2>",
                             f"<h2>Folha de respostas</h2><p>Protocolo: {protocol}</p>")

@@ -1,0 +1,112 @@
+[
+  {
+    "title": "Encerramento da execução orçamentária",
+    "scenario": "Na conferência de 31 de dezembro, a unidade de contabilidade de um tribunal apurou, em um contrato de manutenção, empenhos válidos de R$ 480 mil. Serviços de R$ 310 mil foram prestados, atestados e liquidados. Desse valor, R$ 250 mil foram pagos. A parcela restante do contrato só será executada no exercício seguinte e atende aos requisitos de inscrição em restos a pagar. O gestor propôs liquidar todo o saldo no último dia do exercício para evitar seu cancelamento. Não há outras operações nem adiantamentos.",
+    "parts": [
+      [
+        "Apure a despesa orçamentária do exercício e justifique o critério temporal adotado.",
+        "A despesa orçamentária é de R$ 480 mil, correspondente aos empenhos válidos do exercício. O art. 35, II, da Lei nº 4.320/1964 adota o empenho para esse recorte. Os R$ 250 mil representam pagamentos, e os R$ 310 mil indicam o que foi liquidado."
+      ],
+      [
+        "Classifique e quantifique as parcelas a inscrever em restos a pagar. Concilie o total.",
+        "Dos R$ 310 mil liquidados, R$ 60 mil faltam pagar e são processados. Outros R$ 170 mil, diferença entre empenho e liquidação, são não processados. O total de R$ 230 mil coincide com R$ 480 mil menos R$ 250 mil. Aplica-se o art. 36 da Lei nº 4.320/1964."
+      ],
+      [
+        "Explique o efeito patrimonial dos serviços e a situação da parcela a executar.",
+        "O consumo dos serviços gera variação patrimonial diminutiva de R$ 310 mil. O pagamento baixa caixa e obrigação em R$ 250 mil. Resta obrigação pelos serviços prestados de R$ 60 mil. A parcela futura, sem prestação, não gera despesa patrimonial só pelo empenho."
+      ],
+      [
+        "Avalie a proposta do gestor e indique controles para o fechamento.",
+        "Rejeitar a liquidação sem entrega. O art. 63 da Lei nº 4.320/1964 exige verificar o direito do credor. Conciliar contrato, notas de empenho, medições, atestes e pagamentos. Documentar os requisitos de inscrição e acompanhar a execução do saldo."
+      ]
+    ]
+  },
+  {
+    "title": "Incorporação de equipamentos",
+    "scenario": "Um tribunal adquiriu equipamento para uso administrativo por R$ 360 mil, com desconto comercial incondicional de R$ 20 mil. Pagou ainda R$ 8 mil de transporte, R$ 12 mil de instalação indispensável e R$ 18 mil de treinamento das equipes. Tudo foi pago e o treinamento concluído no ano. O bem ficou disponível para uso em 1º de outubro. O laudo indica vida útil de seis anos e valor residual de R$ 36 mil. A unidade incorporou todos os gastos ao ativo e decidiu iniciar a depreciação apenas no ano seguinte. Adote o método linear por meses completos, sem outros ajustes.",
+    "parts": [
+      [
+        "Determine o custo de incorporação e explique o tratamento de cada gasto.",
+        "Deduz-se o desconto do preço e incluem-se transporte e instalação necessários para colocar o bem em condições de uso. Em milhares de reais, 360 − 20 + 8 + 12 = 360. O treinamento é serviço consumido no período e fica fora do custo."
+      ],
+      [
+        "Calcule a base depreciável, a quota anual e a despesa até 31 de dezembro.",
+        "A base é R$ 324 mil, custo de R$ 360 mil menos residual de R$ 36 mil. A quota anual é R$ 54 mil. Como o bem estava disponível em outubro, apropriam-se três meses, R$ 13.500. A data do pagamento não determina o início."
+      ],
+      [
+        "Apure o valor contábil final e o efeito dos ajustes no resultado patrimonial.",
+        "O valor líquido é R$ 346.500. O treinamento de R$ 18 mil e a depreciação de R$ 13.500 reduzem o resultado patrimonial em R$ 31.500. A incorporação indevida e a omissão da depreciação superavaliaram o ativo nesse montante."
+      ],
+      [
+        "Proponha providências para corrigir e prevenir o erro.",
+        "Retirar o treinamento do imobilizado, reconhecer a variação diminutiva e registrar depreciação acumulada. Conciliar notas, laudo e termo de disponibilidade com o cadastro patrimonial e revisar periodicamente vida útil e valor residual conforme o MCASP."
+      ]
+    ]
+  },
+  {
+    "title": "Demandas judiciais e incerteza",
+    "scenario": "No encerramento, a assessoria jurídica de um tribunal informa três demandas independentes contra a entidade. Em Alfa há obrigação presente por evento passado, saída provável e melhor estimativa confiável de R$ 420 mil. Em Beta há obrigação possível com saída possível de R$ 180 mil. Em Gama a chance de saída é remota, com exposição de R$ 90 mil. Não há registros prévios, reembolsos, efeito financeiro relevante do tempo ou hipótese excepcional de omissão. O gestor sugere provisionar o total pelo princípio da prudência.",
+    "parts": [
+      [
+        "Examine a proposta e identifique os requisitos de reconhecimento aplicáveis.",
+        "A prudência não autoriza constituir reservas excessivas. Para reconhecer provisão, exigem-se obrigação presente decorrente de evento passado, saída provável de recursos e estimativa confiável. Somar exposições com diferentes graus de probabilidade distorce a posição patrimonial."
+      ],
+      [
+        "Indique a mensuração, o registro e os efeitos de Alfa no encerramento.",
+        "Registrar a melhor estimativa de R$ 420 mil em provisões, com contrapartida em variação patrimonial diminutiva. O passivo aumenta e o resultado diminui nesse valor. Não há saída de caixa neste momento. Divulgar a natureza, as incertezas e a movimentação pertinente."
+      ],
+      [
+        "Defina o tratamento de Beta e Gama, inclusive quanto às notas explicativas.",
+        "Beta é passivo contingente. Não se reconhecem R$ 180 mil no passivo, mas a natureza, estimativa e incertezas relevantes devem ser divulgadas. A saída remota de Gama dispensa em regra provisão e divulgação como passivo contingente."
+      ],
+      [
+        "Proponha uma rotina de monitoramento e indique como tratar uma mudança das estimativas.",
+        "Manter inventário conciliado com a área jurídica, evidências dos pareceres e datas de revisão. Reavaliar as provisões a cada data das demonstrações, ajustando a melhor estimativa ou revertendo o saldo se a saída deixar de ser provável. Documentar alterações conforme o MCASP."
+      ]
+    ]
+  },
+  {
+    "title": "Reforço do orçamento e nova ação",
+    "scenario": "Na execução orçamentária do tribunal, a ação de manutenção possui dotação atualizada de R$ 900 mil e empenhos de R$ 820 mil. Será necessário empenhar mais R$ 210 mil. Uma segunda iniciativa ordinária, de digitalização, requer R$ 160 mil e não possui dotação específica. Não há urgência imprevisível. Existem R$ 190 mil de dotações passíveis de anulação e R$ 120 mil de superávit financeiro do exercício anterior já apurado, livre e compatível com as ações. Não há autorização prévia na LOA para novos créditos.",
+    "parts": [
+      [
+        "Calcule a insuficiência da manutenção e identifique o crédito cabível.",
+        "A dotação ainda livre é R$ 80 mil. Dos R$ 210 mil adicionais, R$ 130 mil dependem de reforço. Cabe crédito suplementar porque a ação já possui dotação. A dotação após o reforço mínimo será R$ 1,03 milhão."
+      ],
+      [
+        "Classifique o crédito para a digitalização e justifique a exclusão das outras modalidades.",
+        "Cabe crédito especial de R$ 160 mil pela ausência de dotação específica. O suplementar pressupõe uma dotação a reforçar. O caso ordinário não atende aos requisitos de urgência e imprevisibilidade para crédito extraordinário."
+      ],
+      [
+        "Demonstre se as fontes são suficientes e apresente uma composição possível.",
+        "Precisam-se R$ 290 mil. Há R$ 310 mil livres. É possível anular R$ 190 mil e usar R$ 100 mil de superávit financeiro, preservando R$ 20 mil. Outra combinação válida deve observar limites, vínculos e ausência de dupla contagem."
+      ],
+      [
+        "Descreva o encaminhamento jurídico e os controles anteriores ao novo empenho.",
+        "Instruir a justificativa, indicar recursos disponíveis e obter autorização legislativa. A abertura deve observar o ato competente e o rito dos arts. 40 a 43 da Lei nº 4.320/1964. Registrar os créditos, verificar programação financeira e limites e só então empenhar dentro do crédito disponível."
+      ]
+    ]
+  },
+  {
+    "title": "Auditoria de pagamentos",
+    "scenario": "Uma auditoria interna examinou 60 dos 1.200 pagamentos anuais de um tribunal. A seleção foi intencional, concentrada nos maiores valores. Doze processos não continham evidência de aprovação independente. Em três desses doze, o mesmo usuário alterou dados bancários e liberou a ordem. A chefia afirma que 20% de todos os pagamentos são fraudulentos e propõe que a própria auditoria autorize cada ordem futura. Não há confirmação de dano financeiro.",
+    "parts": [
+      [
+        "Calcule as frequências observadas e delimite o alcance das conclusões.",
+        "A ausência de evidência aparece em 12/60, ou 20% dos examinados. As três ocorrências são 5% da amostra e 25% dos doze casos. A seleção dirigida não sustenta extrapolação estatística. Desvio de controle não prova fraude nem prejuízo."
+      ],
+      [
+        "Estruture um achado preliminar indicando condição, critério a verificar, risco e causa a investigar.",
+        "A condição é a falta de evidência de aprovação e a concentração de funções. Confrontar os fatos com a política de alçadas e segregação vigente. Há risco de desvio de beneficiário e pagamento indevido. Investigar permissões incompatíveis e falhas de registro sem presumir causa."
+      ],
+      [
+        "Indique procedimentos adicionais e fontes de evidência.",
+        "Preservar trilhas de acesso e confrontar usuários, datas, ordens e extratos. Confirmar dados de beneficiários por canal independente, inspecionar aprovações e testar o funcionamento do controle. Ampliar testes com desenho compatível com o objetivo, inclusive sobre pagamentos menores."
+      ],
+      [
+        "Avalie a solução da chefia e proponha ações de gestão e monitoramento.",
+        "A gestão deve separar alteração cadastral e liberação, implantar dupla validação e revisar perfis. A auditoria preserva independência e não assume a autorização operacional. Pactuar responsáveis, prazos e evidências, retestar a implementação e comunicar o risco residual."
+      ]
+    ]
+  }
+]

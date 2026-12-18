@@ -15,6 +15,7 @@ from typing import Any
 
 from PIL import Image
 from src.booklet import read_booklet
+from src.answer_card import read_card
 
 
 def _protocol(text: str, fallback: str) -> str:
@@ -193,10 +194,15 @@ def _scan(data, filename, expected_protocol, root):
     # A numeração por posição só vale no caderno completo. Em leituras
     # parciais o texto precisa fornecer o número de cada questão.
     groups = []
+    cards = []
     def inspect_page(content):
         with Image.open(io.BytesIO(content)) as image:
             if image.width * image.height > 25_000_000:
                 raise ValueError("A imagem é muito grande. Reduza a resolução antes de enviar.")
+            card = read_card(image)
+            if card is not None:
+                cards.append(card)
+                return []
             return read_booklet(image)
 
     try:
@@ -212,7 +218,11 @@ def _scan(data, filename, expected_protocol, root):
 
     complete = len(groups) == 60 and all(p["blocks"] for p in pages) and not any(
         e != "serviço externo" for e in errors)
-    if complete:
+    if len(cards) > 1:
+        raise ValueError("Envie somente um cartão de respostas por vez.")
+    if cards:
+        merge(*cards[0])
+    elif complete:
         for number, mark in enumerate(groups, 1):
             key = f"{number:02d}"
             if mark == "?":
@@ -236,7 +246,9 @@ def _scan(data, filename, expected_protocol, root):
             errors.append("leitura de texto indisponível")
 
     missing = sorted({f"{n:02d}" for n in range(1, 61)} - answers.keys() - ambiguous)
-    if errors and not answers:
+    if cards:
+        message = "Cartão V4 localizado. Digite o protocolo e confira as 60 marcações antes de calcular a nota objetiva."
+    elif errors and not answers:
         message = "Falha no processamento (" + ", ".join(errors) + "). Tente novamente ou preencha as respostas abaixo."
     elif not answers and not ambiguous:
         message = "Nenhuma marcação identificada. Confira se o caderno está completo e na ordem ou preencha as respostas abaixo."
@@ -245,7 +257,7 @@ def _scan(data, filename, expected_protocol, root):
     else:
         message = "Leitura parcial. Confira a numeração e complete as respostas."
     elapsed["total"] = (time.perf_counter() - started) * 1000
-    return {"status": "review_required", "source": "booklet" if complete else "tesseract_fallback",
+    return {"status": "review_required", "source": "card-v4" if cards else "booklet" if complete else "tesseract_fallback",
             "protocol": protocol, "answers": answers, "ambiguous_answers": sorted(ambiguous),
             "missing_answers": missing, "pages": pages, "errors": errors,
             "coverage": len(answers) / 60, "review_required": True,

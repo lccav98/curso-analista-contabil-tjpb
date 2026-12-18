@@ -120,6 +120,14 @@ class AdaptiveCourse:
             db.commit()
             return len(rows)
 
+    def ensure_active_bank(self):
+        """Preserva as questões referenciadas em provas e tentativas anteriores."""
+        from src.edition4 import active_bank
+        with closing(self.connect()) as db:
+            count = db.execute("SELECT COUNT(*) FROM questions WHERE id LIKE 'v4-%'").fetchone()[0]
+        if count != 300:
+            self.import_questions(active_bank())
+
     def mastery(self, student_id: int, skill: str) -> dict[str, float | int | bool]:
         with closing(self.connect()) as db:
             rows = db.execute("""SELECT correct FROM attempts
@@ -133,6 +141,10 @@ class AdaptiveCourse:
     def next_question(self, student_id: int, skill: str, exclude_ids: set[str] | None = None) -> Question | None:
         state = self.mastery(student_id, skill)
         with closing(self.connect()) as db:
+            active = db.execute("SELECT 1 FROM questions WHERE id LIKE 'v4-%' LIMIT 1").fetchone()
+            if active:
+                skill = {"balanco_patrimonial": "contabilidade_geral", "pcasp_natureza": "contabilidade_publica",
+                         "lrf_despesa": "afo_lrf", "auditoria_risco": "auditoria_governanca"}.get(skill, skill)
             seen = {r["question_id"] for r in db.execute(
                 "SELECT question_id FROM attempts WHERE student_id = ?", (student_id,))}
             seen.update(exclude_ids or set())
@@ -140,6 +152,8 @@ class AdaptiveCourse:
             if state["mastered"]:
                 max_difficulty = min(5, max_difficulty + 1)
             exclusion = " AND id NOT IN ({} )".format(",".join("?" for _ in seen)) if seen else ""
+            if active:
+                exclusion += " AND id LIKE 'v4-%'"
             rows = db.execute("SELECT * FROM questions WHERE skill = ?" + exclusion +
                               " AND difficulty <= ? ORDER BY difficulty DESC",
                               (skill, *seen, max_difficulty)).fetchall()
@@ -169,7 +183,15 @@ class AdaptiveCourse:
 
     def generate_exam(self, student_id: int, count: int = 10) -> list[Question]:
         with closing(self.connect()) as db:
-            rows = db.execute("SELECT * FROM questions ORDER BY skill, difficulty, id").fetchall()
+            active = db.execute("SELECT 1 FROM questions WHERE id LIKE 'v4-%' LIMIT 1").fetchone()
+            if active and count == 60:
+                from src.edition4 import assemble
+                n = db.execute("""SELECT COUNT(DISTINCT e.id) FROM exam_runs e
+                                  JOIN exam_items i ON e.id=i.exam_id WHERE e.student_id=?
+                                  AND e.total=60 AND i.question_id LIKE 'v4-%'""", (student_id,)).fetchone()[0]
+                return assemble("0000000000", n % 5)[1]
+            query = "SELECT * FROM questions" + (" WHERE id LIKE 'v4-%'" if active else "")
+            rows = db.execute(query + " ORDER BY skill, difficulty, id").fetchall()
         pool = [Question(row["id"], row["skill"], row["difficulty"], row["prompt"],
                          json.loads(row["options_json"]), row["answer"], row["explanation"], row["source"])
                 for row in rows]
@@ -196,7 +218,10 @@ class AdaptiveCourse:
             db.executemany("INSERT INTO exam_items(exam_id, position, question_id) VALUES (?, ?, ?)",
                            [(exam_id, pos, q.id) for pos, q in enumerate(questions, 1)])
             db.commit()
+        from src.edition4 import case_for, assignment
+        case = case_for(questions)
         return {"id": exam_id, "title": title, "total": len(questions),
+                "essay": {"prompt": assignment(case), "lines": 30, "points": 40} if case else None,
                 "questions": [self.public_question(q, pos) for pos, q in enumerate(questions, 1)]}
 
     @staticmethod
@@ -261,6 +286,10 @@ class AdaptiveCourse:
         for i, q in enumerate(questions, 1):
             body.append(f"{i}. [{q.skill}] {q.prompt}")
             body.extend(f"   {key}) {value}" for key, value in q.options.items())
+        from src.edition4 import assignment, case_for
+        case = case_for(questions)
+        if case:
+            body.extend(["Estudo de caso • 30 linhas • 40 pontos", assignment(case)])
         msg.set_content("\n".join(body))
         status = "preview"
         if send:
@@ -328,14 +357,18 @@ def main() -> None:
     parser.add_argument("--db", default="data/course.db")
     sub = parser.add_subparsers(dest="command", required=True)
     p = sub.add_parser("student"); p.add_argument("name"); p.add_argument("email")
-    p = sub.add_parser("seed"); p.add_argument("--file", default="data/questions.json")
+    p = sub.add_parser("seed"); p.add_argument("--file")
     p = sub.add_parser("next"); p.add_argument("student", type=int); p.add_argument("skill")
     p = sub.add_parser("answer"); p.add_argument("student", type=int); p.add_argument("question"); p.add_argument("selected")
     p = sub.add_parser("exam"); p.add_argument("student", type=int); p.add_argument("--count", type=int, default=60)
     p = sub.add_parser("email"); p.add_argument("student", type=int); p.add_argument("--count", type=int, default=60); p.add_argument("--send", action="store_true")
     args = parser.parse_args(); course = AdaptiveCourse(args.db)
+    if args.command in {"exam", "email", "next"}:
+        course.ensure_active_bank()
     if args.command == "student": print(course.add_student(args.name, args.email))
-    elif args.command == "seed": print(course.import_questions(load_questions(args.file)))
+    elif args.command == "seed":
+        from src.edition4 import active_bank
+        print(course.import_questions(load_questions(args.file) if args.file else active_bank()))
     elif args.command == "next": print(course.next_question(args.student, args.skill))
     elif args.command == "answer": print(course.answer(args.student, args.question, args.selected))
     elif args.command == "exam": print(course.generate_exam(args.student, args.count))

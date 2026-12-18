@@ -20,6 +20,7 @@ from urllib.parse import parse_qs, urlparse
 from src.adaptive_course import AdaptiveCourse, load_questions
 from src.ocr_pipeline import process_scan
 from src.exam_bank import make_exam, next_series, replay_exam
+from src import edition4, exam_print
 
 
 COURSE = AdaptiveCourse(os.environ.get("DB_PATH", "data/course.db"))
@@ -109,6 +110,8 @@ def preview(payload):
         _, questions = printed_exam(editions["original"], payload.get("protocol") or "")
     elif payload.get("version") == "v3":
         _, questions = replay_exam(payload.get("protocol") or "")
+    elif payload.get("version") == "v4":
+        _, questions, _ = edition4.replay(payload.get("protocol"))
     marks = payload.get("marks")
     if len(questions) != 60 or not isinstance(marks, str) or not re.fullmatch("[A-E-]{60}", marks):
         raise ValueError("Confira o modelo e informe as 60 respostas, inclusive as em branco.")
@@ -199,8 +202,19 @@ class Handler(BaseHTTPRequestHandler):
             return self._static("livro-texto.html", "text/html; charset=utf-8")
         if path == "/metodo":
             return self._markdown_page("docs/SISTEMA-ADAPTATIVO.md", "Sistema Adaptativo")
-        if path == "/prova":
-            return self._print_page()
+        if path in {"/prova", "/prova.pdf", "/discursiva", "/discursiva.pdf", "/espelho.pdf", "/api/conferencia"}:
+            if self._rate_limited():
+                return self._json({"error": "Aguarde um minuto e tente novamente."}, 429)
+            if path == "/api/conferencia":
+                return self._json(review_options())
+            try:
+                query = parse_qs(urlparse(self.path).query, keep_blank_values=True)
+                previous = query.get("protocolo", [""])[0].strip().upper()
+                if path == "/prova" and previous.startswith("ATLAS-TJPB-V3-"):
+                    return self._print_page(previous)
+                return self._print_v4(path, query)
+            except ValueError as exc:
+                return self._json({"error": str(exc)}, 400)
         if not self._authorized():
             return self._json({"error": "unauthorized"}, 401)
         if self._rate_limited():
@@ -301,10 +315,11 @@ class Handler(BaseHTTPRequestHandler):
             output.append("<pre><code>" + html.escape("\n".join(code_lines)) + "</code></pre>")
         return "\n".join(output)
 
-    def _print_page(self) -> None:
+    def _print_page(self, previous=None) -> None:
+        """Compatibilidade com as provas V3 emitidas antes da mudança de banco."""
         match = re.search(r"(?:^|;\s*)atlas_series=([A-F0-9:]+)(?:;|$)", self.headers.get("Cookie", ""))
         seed, number, next_cookie = next_series(match[1] if match else "")
-        protocol, questions = make_exam(seed, number)
+        protocol, questions = replay_exam(previous) if previous else make_exam(seed, number)
         question_html = []
         for number, question in enumerate(questions, 1):
             options = "".join(f"<li><b>{html.escape(key)})</b> {html.escape(value)}</li>" for key, value in sorted(question.options.items()))
@@ -327,8 +342,52 @@ class Handler(BaseHTTPRequestHandler):
         data = body.encode()
         self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Cache-Control", "no-store"); self._security_headers()
         secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" else ""
-        self.send_header("Set-Cookie", f"atlas_series={next_cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{secure}")
+        if not previous:
+            self.send_header("Set-Cookie", f"atlas_series={next_cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{secure}")
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+
+    def _print_v4(self, path, query):
+        cookie = None
+        match = re.search(r"(?:^|;\s*)atlas_v4=([A-F0-9]{10}):([0-9]{1,6})(?:;|$)", self.headers.get("Cookie", ""))
+        if "protocolo" in query or path in {"/espelho.pdf", "/discursiva.pdf"}:
+            exam = edition4.replay(query.get("protocolo", [""])[0])
+            if not match and path != "/espelho.pdf":
+                _, _, _, seed, number, _ = exam[0].split("-")
+                cookie = f"{seed}:{int(number)+1}"
+        elif path == "/discursiva" and match and int(match[2]) > 0:
+            exam = edition4.assemble(match[1], int(match[2])-1)
+        else:
+            seed, number, cookie = next_series(f"{match[1]}:{match[2]}" if match else "")
+            exam = edition4.assemble(seed, number)
+        if path == "/discursiva":
+            self.send_response(303)
+            self._security_headers()
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Location", f"/prova?protocolo={exam[0]}#caso")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        if path == "/prova":
+            data = exam_print.webpage(*exam)
+            mime = "text/html; charset=utf-8"
+        else:
+            sheets = exam_print.pages(*exam, key=path == "/espelho.pdf")
+            if path == "/discursiva.pdf":
+                sheets = sheets[-3:-1]
+            data = exam_print.pdf_bytes(sheets)
+            mime = "application/pdf"
+        self.send_response(200)
+        self._security_headers()
+        self.send_header("Content-Type", mime)
+        self.send_header("Cache-Control", "no-store")
+        if mime == "application/pdf":
+            self.send_header("Content-Disposition", f'attachment; filename="{path[1:-4]}-{exam[0]}.pdf"')
+        if cookie:
+            secure = "; Secure" if self.headers.get("X-Forwarded-Proto", "").split(",")[0].strip() == "https" else ""
+            self.send_header("Set-Cookie", f"atlas_v4={cookie}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax{secure}")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _scan_upload(self, body: bytes) -> tuple[str, bytes]:
         content_type = self.headers.get("Content-Type", "")
@@ -381,20 +440,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/student":
                 return self._json({"student_id": COURSE.add_student(payload["name"], payload["email"])}, 201)
             if path == "/api/seed":
-                source = payload.get("file", "data/questions.json")
-                if source == "data/questions_v3.json":
-                    from src.exam_bank import load_bank
-                    questions = load_bank()
-                elif source == "data/questions.json":
-                    questions = load_questions(APP_DIR / source)
-                else:
+                if payload.get("file", "data/v4") not in {"data/questions.json", "data/questions_v3.json", "data/v4"}:
                     raise ValueError("Banco de questões não autorizado")
-                count = COURSE.import_questions(questions)
+                count = COURSE.import_questions(edition4.active_bank())
                 return self._json({"imported": count})
             if path == "/api/answer":
                 return self._json(COURSE.answer(int(payload["student_id"]), payload["question_id"], payload["selected"]))
             if path == "/api/email-preview":
-                questions = COURSE.generate_exam(int(payload["student_id"]), int(payload.get("count", 10)))
+                questions = COURSE.generate_exam(int(payload["student_id"]), int(payload.get("count", 60)))
                 return self._json({"message": COURSE.send_exam_email(int(payload["student_id"]), questions, send=False)})
             if path == "/api/exam":
                 return self._json(COURSE.create_exam(int(payload["student_id"]), int(payload.get("count", 60)), payload.get("title", "Simulado completo")), 201)
@@ -408,5 +461,6 @@ class Handler(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    COURSE.ensure_active_bank()
     port = int(os.environ.get("PORT", "8080"))
     ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
